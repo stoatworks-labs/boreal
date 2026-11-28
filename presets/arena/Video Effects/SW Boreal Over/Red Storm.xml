@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<Preset name="Red Storm" uniqueId="BR02" className="SW Boreal Over">
+  <versionInfo name="Resolume Arena" majorVersion="7" minorVersion="29" microVersion="0" revision="33052"/>
+  <RenderPass name="SW Boreal Over" type="DryWetEffect" uniqueTypeId="BR02" uniqueId="8296941072212" baseType="DryWetEffect">
+    <Params name="Params">
+    </Params>
+    <RenderPass name="SW Boreal Over" type="FFGLEffect" uniqueTypeId="BR02" uniqueId="8538137595952" baseType="Effect" dwType="Effect">
+      <Params name="Params">
+        <ParamChoice name="Hemisphere" T="FLOAT" default="0" value="0" storeChoices="0"/>
+        <ParamRange name="Oval Distance" T="DOUBLE" default="0.42500001192092896" value="0.45">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Dip" T="DOUBLE" default="0.6800000071525574" value="0.68">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Declination" T="DOUBLE" default="0.5" value="0.5">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Speed" T="DOUBLE" default="0.5" value="0.5">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Arcs" T="DOUBLE" default="2" value="2">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Arc Spacing" T="DOUBLE" default="0.4223000109195709" value="0.68">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Sheet Strength" T="DOUBLE" default="0.5623999834060669" value="0.4">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Curl Size" T="DOUBLE" default="0.4075999855995178" value="0.5">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Disturbance" T="DOUBLE" default="0.27399998903274536" value="0.35">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Drift" T="DOUBLE" default="0.550000011920929" value="0.5">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Energy" T="DOUBLE" default="0.5879999995231628" value="0.2">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Flux" T="DOUBLE" default="0.8996999859809875" value="0.85">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Knight" T="DOUBLE" default="0.6000000238418579" value="0.4">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Thickness" T="DOUBLE" default="0.5885999798774719" value="0.7">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Rays" T="DOUBLE" default="0.3499999940395355" value="0.2">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Activity" T="DOUBLE" default="0.4000000059604645" value="1">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Neutral Wind" T="DOUBLE" default="0.6333000063896179" value="0.83">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Airglow" T="DOUBLE" default="0.31619998812675476" value="0.3162">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Extinction" T="DOUBLE" default="0.33329999446868896" value="0.3333">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamChoice name="Camera" T="FLOAT" default="0" value="0" storeChoices="0"/>
+        <ParamRange name="Look Azimuth" T="DOUBLE" default="0.5" value="0.5">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Look Elevation" T="DOUBLE" default="0.3499999940395355" value="0.4">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Field of View" T="DOUBLE" default="0.5555999875068665" value="0.6">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Roll" T="DOUBLE" default="0.5" value="0.5">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Exposure" T="DOUBLE" default="0.375" value="0.5">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamChoice name="Observer" T="FLOAT" default="0" value="0" storeChoices="0"/>
+        <ParamRange name="Stars" T="DOUBLE" default="0.4000000059604645" value="0.4">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <Param name="Star Motion" T="BOOL" default="1" value="1"/>
+        <ParamChoice name="Horizon" T="FLOAT" default="2" value="2" storeChoices="0"/>
+        <ParamChoice name="Preset" T="FLOAT" default="0" value="4" storeChoices="0"/>
+      </Params>
+      <FFGLPlugin name="FFGLPlugin" uniqueId="BR02"/>
+    </RenderPass>
+  </RenderPass>
+</Preset>

@@ -174,8 +174,8 @@ check_bundle "$BUILD/Boreal Over.bundle" "Boreal Over" "com.stoatworks.ffgl.bore
 step "Checks"
 #---------------------------------------------------------------------------
 # Every claim the README makes, in the order the README makes them.
-for check in kh invariants knight deposition quench lifetime colour corona vanrhijn extinction \
-             over-check determinism onset defaults names state; do
+for check in diag kh invariants knight deposition quench lifetime colour corona vanrhijn extinction \
+             over-check determinism onset defaults names state repeats follower clock heap; do
 	"$BUILD/brtest" --$check || fail "brtest --$check"
 done
 python3 tools/check_presets.py || fail "the preset table"
@@ -227,6 +227,26 @@ echo "ok   a closed stdout ends --pipe and --film with exit 1, not SIGPIPE"
 rm -f "$raw" "$cues"
 
 #---------------------------------------------------------------------------
+step "Repeats"
+#---------------------------------------------------------------------------
+# Resolume draws each instant two or more times (output, preview, thumbnails),
+# restating the same time. Three draws an instant must film exactly what one
+# does, byte for byte: the source and the Over effect, with beats driving both
+# audio controls. Before the repeat guard the second draw took the engine's
+# NEXT sheet and every draw stepped the audio followers.
+for variant in source over; do
+	flags=( --film 90 --size 160x90 --beat --set "Audio Flux=1" --set "Audio Substorm=0.8" )
+	[[ "$variant" == over ]] && flags=( --over "${flags[@]}" )
+	once=$( mktemp ); thrice=$( mktemp )
+	"$BUILD/brtest" "${flags[@]}" --repeat 1 > "$once" 2>/dev/null || fail "brtest --film ($variant, one draw)"
+	"$BUILD/brtest" "${flags[@]}" --repeat 3 > "$thrice" 2>/dev/null || fail "brtest --film ($variant, three draws)"
+	[[ -s "$once" ]] || fail "brtest --film ($variant) wrote nothing"
+	cmp -s "$once" "$thrice" || fail "$variant: three draws an instant filmed differently from one"
+	echo "ok   $variant: 90 frames, one draw and three draws an instant, byte-identical"
+	rm -f "$once" "$thrice"
+done
+
+#---------------------------------------------------------------------------
 step "Negative controls"
 #---------------------------------------------------------------------------
 # Every check above, against a model that is deliberately wrong, required to
@@ -250,5 +270,22 @@ step "Cost"
 #---------------------------------------------------------------------------
 "$BUILD/brtest" --bench
 "$BUILD/brtest" --engine
+
+#---------------------------------------------------------------------------
+step "Arena presets"
+#---------------------------------------------------------------------------
+# Resolume's own preset menu. presets/arena.json is generated from source/Presets.h by tools/arena_presets_table.py (plus presets/arena-extra.json), and the
+# XML CMake compiles in is built from presets/arena.json by the fleet kit in
+# stoatworks-backend/resolume-presets. The kit lives outside this repo, so a
+# machine without the backend checkout skips that half.
+python3 tools/arena_presets_table.py --check || fail "presets/arena.json is stale: run tools/arena_presets_table.py"
+KIT="${ARENA_PRESETS_KIT:-$HOME/Projects/infrastructure/stoatworks-backend/resolume-presets/arena_presets.py}"
+if [[ ! -f "$KIT" ]]; then
+	printf '   skipped: no kit at %s -- presets/arena/**.xml is UNCHECKED\n' "$KIT"
+elif python3 "$KIT" build . --check >/dev/null 2>&1; then
+	echo "   presets/arena/**.xml agrees with presets/arena.json"
+else
+	fail "presets/arena/**.xml is stale: run $KIT build ."
+fi
 
 printf '\n\033[32mall green\033[0m\n'

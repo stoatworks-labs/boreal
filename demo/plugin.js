@@ -967,8 +967,11 @@ void main()
 	if( MaskMode == 1 )
 	{
 		//Alpha: the clip's transparent sky becomes the night sky; where the clip
-		//is opaque it is exactly itself.
-		result = mix( encodeSRGB( sky ), lit, clip.a );
+		//is opaque it is exactly itself. The clip is PREMULTIPLIED (Resolume
+		//hands an effect premultiplied pixels), so it goes over the sky as it
+		//is, c + sky (1 - a): a mix by alpha took alpha twice and darkened
+		//every half-transparent edge of a keyed clip.
+		result = lit + encodeSRGB( sky ) * ( 1.0 - clip.a );
 		alpha  = mix( clip.a, 1.0, MixAmount );
 	}
 	else

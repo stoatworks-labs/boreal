@@ -93,6 +93,24 @@ public:
 	{
 		diffusion = on;
 	}
+	/// Count every draw as a frame, as the plugin did before the repeat guard
+	/// (--repeats' negative control).
+	void SetRepeatGuardForTest( bool on )
+	{
+		repeatGuard = on;
+	}
+	/// The wall clock the unit vote measures against, in seconds; negative is
+	/// the real one. --clock drives Resolume's draw timing with it.
+	void SetWallTimeForTest( double seconds )
+	{
+		wallOverride = seconds;
+	}
+	/// 0 while the host's clock unit is still being voted on, else the
+	/// seconds per host unit (1 or 0.001).
+	double ClockScale() const
+	{
+		return clockScale;
+	}
 	GLuint StateTextureID() const;
 	GLuint MarchTextureID() const;
 	GLuint ShapeTextureID() const
@@ -146,6 +164,7 @@ public:
 
 private:
 	void UpdateClock();
+	bool IsRepeatDraw();
 	bool ensureBuffers( int width, int height );
 	void ensureTables( double activity );
 	void buildView( int width, int height );
@@ -169,6 +188,8 @@ private:
 	int marchHeight = 0;
 
 	GLuint splatVAO = 0, splatVBO = 0;
+	/// The splat's vertices, kept: ~1 MB at the node cap, rebuilt every frame.
+	std::vector< float > splatVertices;
 	GLuint shapeTexture = 0, columnTexture = 0;
 	emission::Tables tables;
 	double tablesActivity = -1.0;
@@ -189,6 +210,10 @@ private:
 	bool settledJump = false;
 	double skyTime   = 0.0;
 	double frameDt   = 0.0;///< sky seconds this frame
+	/// The host time of the last draw that counted as a frame, in host units,
+	/// and how many draws in a row since have restated it (IsRepeatDraw).
+	double lastHostTime = -1.0;
+	int repeatRun       = 0;
 
 	int substormPresses = 0;
 	bool substormHeld = false, calmHeld = false, calmWanted = false;
@@ -200,6 +225,8 @@ private:
 	bool outputXYZ         = false;
 	bool diffusion         = true;
 	bool clipSouth         = false;
+	bool repeatGuard       = true;
+	double wallOverride    = -1.0;
 };
 
 } // namespace boreal

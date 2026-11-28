@@ -149,7 +149,7 @@ float DeclinationFromParam( float v );
 /// geometrically. 1x is at ParamFromSpeed( 1 ) and is real time.
 float SpeedFromParam( float v );
 float ParamFromSpeed( float speed );
-/// 0..1 -> 0..9999, the seed.
+/// The seed, 0..9999: an integer parameter, so the host sends the real value.
 unsigned SeedFromParam( float v );
 
 /// Arcs is an integer parameter, 1..5 (real value).

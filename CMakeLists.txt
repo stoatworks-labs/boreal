@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.15)
 
 project(Boreal
-    VERSION 0.1.0
+    VERSION 0.1.1
     LANGUAGES CXX
 )
 
@@ -83,12 +83,21 @@ add_library(boreal_core OBJECT
     source/physics/Emission.cpp
     source/physics/Optics.h
     source/physics/Optics.cpp
+    source/ArenaPresets.h
+    source/ArenaPresets.cpp
 )
 
 target_include_directories(boreal_core PUBLIC source)
 target_link_libraries(boreal_core PUBLIC ffgl::sdk)
 target_compile_definitions(boreal_core PUBLIC BOREAL_VERSION="${PROJECT_VERSION}")
 set_target_properties(boreal_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+# Arena-native presets (presets/arena/**.xml, built by arena_presets.py),
+# written into Resolume's preset folder on first load under a ledger keyed by
+# BR01. See source/ArenaPresets.h.
+# Anywhere but Resolume it writes nothing.
+include(cmake/ArenaPresets.cmake)
+arena_presets_embed(boreal_core "${CMAKE_CURRENT_SOURCE_DIR}/presets/arena" BR01)
 
 # The vortex sheet's pair sum is the engine's whole cost, and it is written to
 # vectorise; it is not worth shipping at -O2 alone.

@@ -8,10 +8,21 @@ namespace boreal::audio
 namespace
 {
 /// A one-pole coefficient for a time constant, given the frame length. Returns
-/// 1 -- snap straight to the target -- for a time constant of zero.
-float coefficient( float dt, float tau )
+/// 1 -- snap straight to the target -- for a time constant of zero, and on the
+/// very first frame (`first`), which has nothing to filter from.
+///
+/// **No time passed is no movement at all**, not a whole release: Resolume
+/// draws each instant two or more times at the same time, and a follower that
+/// snapped on dt == 0 never released (the level read as full scale and the
+/// peak collapsed onto it every repeat). The plugin skips repeats itself; this
+/// is the analyser keeping the same rule for any other caller.
+float coefficient( float dt, float tau, bool first )
 {
-	if( tau <= 1e-4f || dt <= 0.0f )
+	if( first )
+		return 1.0f;
+	if( dt <= 0.0f )
+		return 0.0f;
+	if( tau <= 1e-4f )
 		return 1.0f;
 
 	return 1.0f - std::exp( -dt / tau );
@@ -55,11 +66,14 @@ void Analyser::Update( const float* bins, int count, float dt, const Settings& s
 {
 	const int n = std::clamp( count, 0, kBins );
 
-	const float attack   = coefficient( dt, std::max( 0.0f, settings.attackSeconds ) );
-	const float release  = coefficient( dt, std::max( 0.0f, settings.releaseSeconds ) );
-	const float peakFall = coefficient( dt, kPeakTau );
-	const float fluxFall = coefficient( dt, 1.0f );
-	const float holdFall = coefficient( dt, std::max( 0.0f, settings.holdSeconds ) );
+	//The first frame since construction or a Reset() may snap; any other with
+	//dt == 0 moves nothing.
+	const bool first     = !primed;
+	const float attack   = coefficient( dt, std::max( 0.0f, settings.attackSeconds ), first );
+	const float release  = coefficient( dt, std::max( 0.0f, settings.releaseSeconds ), first );
+	const float peakFall = coefficient( dt, kPeakTau, first );
+	const float fluxFall = coefficient( dt, 1.0f, first );
+	const float holdFall = coefficient( dt, std::max( 0.0f, settings.holdSeconds ), first );
 
 	float sum      = 0.0f;
 	float riseSum  = 0.0f;

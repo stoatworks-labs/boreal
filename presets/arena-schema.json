@@ -1,0 +1,699 @@
+{
+  "SW Boreal": {
+    "uid": "BR01",
+    "kind": "source",
+    "harvested_from": "Arena 7.29.0",
+    "params": [
+      {
+        "name": "Hemisphere",
+        "type": "choice",
+        "options": [
+          "Borealis",
+          "Australis"
+        ],
+        "default": "Borealis",
+        "values": [
+          0.0,
+          1.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Oval Distance",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.42500001192092896
+      },
+      {
+        "name": "Dip",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.6800000071525574
+      },
+      {
+        "name": "Declination",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5
+      },
+      {
+        "name": "Speed",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5
+      },
+      {
+        "name": "Seed",
+        "type": "range",
+        "min": 0.0,
+        "max": 9999.0,
+        "default": 1.0
+      },
+      {
+        "name": "Arcs",
+        "type": "range",
+        "min": 1.0,
+        "max": 5.0,
+        "default": 2.0
+      },
+      {
+        "name": "Arc Spacing",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.4223000109195709
+      },
+      {
+        "name": "Sheet Strength",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5623999834060669
+      },
+      {
+        "name": "Curl Size",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.4075999855995178
+      },
+      {
+        "name": "Disturbance",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.27399998903274536
+      },
+      {
+        "name": "Drift",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.550000011920929
+      },
+      {
+        "name": "Energy",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5879999995231628
+      },
+      {
+        "name": "Flux",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.8996999859809875
+      },
+      {
+        "name": "Knight",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.6000000238418579
+      },
+      {
+        "name": "Thickness",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5885999798774719
+      },
+      {
+        "name": "Rays",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.3499999940395355
+      },
+      {
+        "name": "Activity",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.4000000059604645
+      },
+      {
+        "name": "Neutral Wind",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.6333000063896179
+      },
+      {
+        "name": "Airglow",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.31619998812675476
+      },
+      {
+        "name": "Extinction",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.33329999446868896
+      },
+      {
+        "name": "Camera",
+        "type": "choice",
+        "options": [
+          "Rectilinear",
+          "Fisheye"
+        ],
+        "default": "Rectilinear",
+        "values": [
+          0.0,
+          1.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Look Azimuth",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5
+      },
+      {
+        "name": "Look Elevation",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.3499999940395355
+      },
+      {
+        "name": "Field of View",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5555999875068665
+      },
+      {
+        "name": "Roll",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5
+      },
+      {
+        "name": "Exposure",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.375
+      },
+      {
+        "name": "Observer",
+        "type": "choice",
+        "options": [
+          "Camera",
+          "Eye"
+        ],
+        "default": "Camera",
+        "values": [
+          0.0,
+          1.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Stars",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.4000000059604645
+      },
+      {
+        "name": "Star Motion",
+        "type": "bool",
+        "default": true
+      },
+      {
+        "name": "Horizon",
+        "type": "choice",
+        "options": [
+          "None",
+          "Flat",
+          "Hills"
+        ],
+        "default": "Hills",
+        "values": [
+          0.0,
+          1.0,
+          2.0
+        ],
+        "default_value": 2.0
+      },
+      {
+        "name": "Detail",
+        "type": "choice",
+        "options": [
+          "Quarter",
+          "Half",
+          "Three Quarters",
+          "Full"
+        ],
+        "default": "Half",
+        "values": [
+          0.0,
+          1.0,
+          2.0,
+          3.0
+        ],
+        "default_value": 1.0
+      },
+      {
+        "name": "Audio",
+        "type": "choice",
+        "options": [
+          "Local",
+          "Composition",
+          "External"
+        ],
+        "default": "Composition",
+        "values": [
+          2.0,
+          0.0,
+          1.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Audio Substorm",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.0
+      },
+      {
+        "name": "Audio Flux",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.0
+      },
+      {
+        "name": "Preset",
+        "type": "choice",
+        "options": [
+          "Custom",
+          "Boreal",
+          "Quiet Arc",
+          "Corona",
+          "Red Storm",
+          "Rayed Band",
+          "Australis",
+          "Eye"
+        ],
+        "default": "Custom",
+        "values": [
+          0.0,
+          1.0,
+          2.0,
+          3.0,
+          4.0,
+          5.0,
+          6.0,
+          7.0
+        ],
+        "default_value": 0.0
+      }
+    ]
+  },
+  "SW Boreal Over": {
+    "uid": "BR02",
+    "kind": "effect",
+    "harvested_from": "Arena 7.29.0",
+    "params": [
+      {
+        "name": "Opacity",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 1.0,
+        "drywet": true
+      },
+      {
+        "name": "Hemisphere",
+        "type": "choice",
+        "options": [
+          "Borealis",
+          "Australis"
+        ],
+        "default": "Borealis",
+        "values": [
+          0.0,
+          1.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Oval Distance",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.42500001192092896
+      },
+      {
+        "name": "Dip",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.6800000071525574
+      },
+      {
+        "name": "Declination",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5
+      },
+      {
+        "name": "Speed",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5
+      },
+      {
+        "name": "Seed",
+        "type": "range",
+        "min": 0.0,
+        "max": 9999.0,
+        "default": 1.0
+      },
+      {
+        "name": "Arcs",
+        "type": "range",
+        "min": 1.0,
+        "max": 5.0,
+        "default": 2.0
+      },
+      {
+        "name": "Arc Spacing",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.4223000109195709
+      },
+      {
+        "name": "Sheet Strength",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5623999834060669
+      },
+      {
+        "name": "Curl Size",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.4075999855995178
+      },
+      {
+        "name": "Disturbance",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.27399998903274536
+      },
+      {
+        "name": "Drift",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.550000011920929
+      },
+      {
+        "name": "Energy",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5879999995231628
+      },
+      {
+        "name": "Flux",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.8996999859809875
+      },
+      {
+        "name": "Knight",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.6000000238418579
+      },
+      {
+        "name": "Thickness",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5885999798774719
+      },
+      {
+        "name": "Rays",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.3499999940395355
+      },
+      {
+        "name": "Activity",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.4000000059604645
+      },
+      {
+        "name": "Neutral Wind",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.6333000063896179
+      },
+      {
+        "name": "Airglow",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.31619998812675476
+      },
+      {
+        "name": "Extinction",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.33329999446868896
+      },
+      {
+        "name": "Camera",
+        "type": "choice",
+        "options": [
+          "Rectilinear",
+          "Fisheye"
+        ],
+        "default": "Rectilinear",
+        "values": [
+          0.0,
+          1.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Look Azimuth",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5
+      },
+      {
+        "name": "Look Elevation",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.3499999940395355
+      },
+      {
+        "name": "Field of View",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5555999875068665
+      },
+      {
+        "name": "Roll",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5
+      },
+      {
+        "name": "Exposure",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.375
+      },
+      {
+        "name": "Observer",
+        "type": "choice",
+        "options": [
+          "Camera",
+          "Eye"
+        ],
+        "default": "Camera",
+        "values": [
+          0.0,
+          1.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Stars",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.4000000059604645
+      },
+      {
+        "name": "Star Motion",
+        "type": "bool",
+        "default": true
+      },
+      {
+        "name": "Horizon",
+        "type": "choice",
+        "options": [
+          "None",
+          "Flat",
+          "Hills"
+        ],
+        "default": "Hills",
+        "values": [
+          0.0,
+          1.0,
+          2.0
+        ],
+        "default_value": 2.0
+      },
+      {
+        "name": "Detail",
+        "type": "choice",
+        "options": [
+          "Quarter",
+          "Half",
+          "Three Quarters",
+          "Full"
+        ],
+        "default": "Half",
+        "values": [
+          0.0,
+          1.0,
+          2.0,
+          3.0
+        ],
+        "default_value": 1.0
+      },
+      {
+        "name": "Audio",
+        "type": "choice",
+        "options": [
+          "Local",
+          "Composition",
+          "External"
+        ],
+        "default": "Composition",
+        "values": [
+          2.0,
+          0.0,
+          1.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Audio Substorm",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.0
+      },
+      {
+        "name": "Audio Flux",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.0
+      },
+      {
+        "name": "Preset",
+        "type": "choice",
+        "options": [
+          "Custom",
+          "Boreal",
+          "Quiet Arc",
+          "Corona",
+          "Red Storm",
+          "Rayed Band",
+          "Australis",
+          "Eye"
+        ],
+        "default": "Custom",
+        "values": [
+          0.0,
+          1.0,
+          2.0,
+          3.0,
+          4.0,
+          5.0,
+          6.0,
+          7.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Sky Mask",
+        "type": "choice",
+        "options": [
+          "Everything",
+          "Alpha",
+          "Dark Areas"
+        ],
+        "default": "Everything",
+        "values": [
+          0.0,
+          1.0,
+          2.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Mask Threshold",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.25
+      },
+      {
+        "name": "Illumination",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.10000000149011612
+      },
+      {
+        "name": "Mix",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 1.0
+      }
+    ]
+  }
+}

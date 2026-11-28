@@ -18,6 +18,13 @@ namespace boreal
     returns -- a buffer that would not allocate, a shader that did not compile,
     a sample count of one -- and every one of them has to put the state back.
     Doing that by hand at each `return` is how one of them ends up missing it.
+
+    **The host's bindings are put back, not zeroed**: the program, the draw and
+    read framebuffers and the texture on each of units 0-7. The SDK's scoped
+    bindings reset to 0 on exit, and the composite binds GL_FRAMEBUFFER (both
+    targets) to the host's FBO, so before this a host that kept a program, a
+    texture or a separate read framebuffer bound found them gone
+    (`brtest --state`, with the host's own non-zero bindings).
 */
 struct SavedGLState
 {
@@ -35,9 +42,27 @@ struct SavedGLState
 	GLint vertexArray;
 	GLint arrayBuffer;
 	GLint activeTexture;
+	GLint program;
+	GLint drawFramebuffer;
+	GLint readFramebuffer;
+	/// The 2-D binding on every unit the passes bind by hand (0-7). The scoped
+	/// bindings and unbindTextureUnits() leave 0 behind; a host that keeps a
+	/// texture bound across plugin calls must find its own.
+	static constexpr int kUnits = 8;
+	GLint textures[ kUnits ];
 
 	void Capture()
 	{
+		glGetIntegerv( GL_CURRENT_PROGRAM, &program );
+		glGetIntegerv( GL_DRAW_FRAMEBUFFER_BINDING, &drawFramebuffer );
+		glGetIntegerv( GL_READ_FRAMEBUFFER_BINDING, &readFramebuffer );
+		glGetIntegerv( GL_ACTIVE_TEXTURE, &activeTexture );
+		for( int unit = 0; unit < kUnits; ++unit )
+		{
+			glActiveTexture( static_cast< GLenum >( GL_TEXTURE0 + unit ) );
+			glGetIntegerv( GL_TEXTURE_BINDING_2D, &textures[ unit ] );
+		}
+		glActiveTexture( static_cast< GLenum >( activeTexture ) );
 		glGetIntegerv( GL_VIEWPORT, viewport );
 		//The clear colour is state too, and the passes clear their buffers
 		//with their own. A host that clears with its colour after we return
@@ -60,7 +85,6 @@ struct SavedGLState
 		programPointSize = glIsEnabled( GL_PROGRAM_POINT_SIZE );
 		glGetIntegerv( GL_VERTEX_ARRAY_BINDING, &vertexArray );
 		glGetIntegerv( GL_ARRAY_BUFFER_BINDING, &arrayBuffer );
-		glGetIntegerv( GL_ACTIVE_TEXTURE, &activeTexture );
 	}
 
 	void Restore() const
@@ -86,6 +110,16 @@ struct SavedGLState
 		//across plugin calls would otherwise find it gone.
 		glBindVertexArray( static_cast< GLuint >( vertexArray ) );
 		glBindBuffer( GL_ARRAY_BUFFER, static_cast< GLuint >( arrayBuffer ) );
+		glUseProgram( static_cast< GLuint >( program ) );
+		//Both, separately: the composite binds GL_FRAMEBUFFER (draw AND read)
+		//to the host's FBO, which loses a read binding the host kept apart.
+		glBindFramebuffer( GL_DRAW_FRAMEBUFFER, static_cast< GLuint >( drawFramebuffer ) );
+		glBindFramebuffer( GL_READ_FRAMEBUFFER, static_cast< GLuint >( readFramebuffer ) );
+		for( int unit = kUnits - 1; unit >= 0; --unit )
+		{
+			glActiveTexture( static_cast< GLenum >( GL_TEXTURE0 + unit ) );
+			glBindTexture( GL_TEXTURE_2D, static_cast< GLuint >( textures[ unit ] ) );
+		}
 		glActiveTexture( static_cast< GLenum >( activeTexture ) );
 	}
 };
@@ -101,6 +135,10 @@ struct ScopedGLState
 		glDisable( GL_DEPTH_TEST );
 		glDisable( GL_CULL_FACE );
 		glDisable( GL_SCISSOR_TEST );
+		//Every binding the plugin makes on "the active unit" (the tables'
+		//upload, PassBuffer's scoped bindings) lands on unit 0, which is saved,
+		//not on whatever unit the host left active.
+		glActiveTexture( GL_TEXTURE0 );
 	}
 	~ScopedGLState()
 	{

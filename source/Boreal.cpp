@@ -1,5 +1,7 @@
 #include "Boreal.h"
 
+#include "ArenaPresets.h"
+
 #include "Diag.h"
 #include "GLState.h"
 #include "Shaders.h"
@@ -43,6 +45,12 @@ int optionIndex( float value, int count )
 
 constexpr int kClockVotes        = 4;
 constexpr double kMaxFrameDelta  = 0.25;//host seconds; a bigger step is a jump
+/// Resolume draws each instant two or more times (output, preview,
+/// thumbnails), restating the same time. A draw whose host time moved by less
+/// than this is the last frame again; more than kMaxRepeats in a row is a
+/// stopped clock, and then every draw counts again.
+constexpr double kRepeatSeconds = 0.0005;
+constexpr int kMaxRepeats       = 8;
 constexpr int kAllSkySize        = 32;
 constexpr float kSnowAlbedo      = 0.8f;
 constexpr double kObserverLatDeg = 69.65;///< Tromso, where the atmosphere table was taken
@@ -76,6 +84,18 @@ static_assert( PT_SOURCE_COUNT - PT_ABOUT_TEXT == stoatworks::about::kParamCount
                "the About run no longer matches StoatworksAbout.h -- add or remove a PT_ABOUT_BUTTON_n to match" );
 
 //---------------------------------------------------------------------------
+namespace
+{
+// The preset installer logs once, from the first constructor in Resolume, which
+// can come before InitGL has opened the log: open it here (idempotent, and
+// mkdir(2) rather than a shell) rather than lose the line.
+void presetLog( const std::string& message )
+{
+	boreal::diag::init();
+	boreal::diag::info( message );
+}
+} // namespace
+
 BorealPlugin::BorealPlugin( bool effect ) : isEffect( effect )
 {
 	SetMinInputs( isEffect ? 1 : 0 );
@@ -196,6 +216,10 @@ BorealPlugin::BorealPlugin( bool effect ) : isEffect( effect )
 		for( unsigned int id = PT_SKY_MASK; id < PT_COUNT; ++id )
 			SetParamGroup( id, "Over" );
 	}
+
+	// Resolume's own preset menu: write the bundled presets into its preset
+	// folder before Arena reads it. Once per process; nothing outside Resolume.
+	stoatworks::arena_presets::installBundled( &presetLog );
 }
 
 BorealPlugin::~BorealPlugin() = default;
@@ -203,6 +227,8 @@ BorealPlugin::~BorealPlugin() = default;
 //---------------------------------------------------------------------------
 FFResult BorealPlugin::InitGL( const FFGLViewportStruct* vp )
 {
+	//The quad's scoped VAO/VBO bindings reset to 0: put the host's back.
+	ScopedGLState restore;
 	diag::init();
 	diag::info( std::string( "GL vendor=" ) + glStringOrUnknown( GL_VENDOR ) + " renderer="
 	            + glStringOrUnknown( GL_RENDERER ) + " version=" + glStringOrUnknown( GL_VERSION ) );
@@ -358,9 +384,23 @@ engine::Params BorealPlugin::engineParams() const
 }
 
 //---------------------------------------------------------------------------
+bool BorealPlugin::IsRepeatDraw()
+{
+	if( !repeatGuard || hostTime < 0.0 || lastHostTime < 0.0 )
+		return false;
+	//In host units until the unit is decided: a repeat restates the time
+	//exactly, and a real frame moves it by far more than this in either unit.
+	const double moved = ( hostTime - lastHostTime ) * ( clockScale != 0.0 ? clockScale : 1.0 );
+	if( moved >= 0.0 && moved < kRepeatSeconds && ++repeatRun <= kMaxRepeats )
+		return true;
+	repeatRun = 0;
+	return false;
+}
+
+//---------------------------------------------------------------------------
 void BorealPlugin::UpdateClock()
 {
-	const double wallNow = wallSeconds();
+	const double wallNow = wallOverride >= 0.0 ? wallOverride : wallSeconds();
 	if( wallStart < 0.0 )
 		wallStart = wallNow;
 	const double raw = hostTime;
@@ -398,7 +438,10 @@ void BorealPlugin::splat( const engine::Snapshot& snap )
 	const float oval         = OvalDistanceFromParam( Effective( PT_OVAL_DISTANCE ) );
 	const float limit        = kMapU + 60.0f;
 
-	std::vector< float > vertices;
+	//A member, cleared, not a local: a fresh ~1 MB vector a frame (at the
+	//node cap) was the plugin's one per-frame heap allocation (--heap).
+	std::vector< float >& vertices = splatVertices;
+	vertices.clear();
 	vertices.reserve( snap.nodes.size() * 6 * 11 );
 	for( size_t a = 0; a + 1 < snap.arcStart.size(); ++a )
 	{
@@ -567,46 +610,60 @@ FFResult BorealPlugin::ProcessOpenGL( ProcessOpenGLStruct* pgl )
 	glDisable( GL_BLEND );
 
 	//-------------------------------------------------------------------
-	// Time. A backwards or large step is a jump -- a clip trigger or a scrub:
-	// no sky time passes across it, and the audio analyser starts over
-	// (primed, so the first hit after it still counts).
+	// A repeat: Resolume drawing the same instant again (the preview, the
+	// output, a thumbnail). It shows the frame already made -- the same sheet,
+	// the same populations -- and advances nothing: not the clock or its unit
+	// vote, not the audio analyser, not the engine's pipeline, not the
+	// lifetime integrator. Only the march and the composite run, at whatever
+	// raster this draw asks for.
 	//-------------------------------------------------------------------
-	UpdateClock();
-	if( settledJump )
+	const bool repeat = IsRepeatDraw();
+	if( !repeat )
 	{
-		lastNow     = -1.0;
-		settledJump = false;
-	}
-	double hostDt = 0.0;
-	if( lastNow >= 0.0 )
-	{
-		const double step = now - lastNow;
-		if( step < 0.0 || step > kMaxFrameDelta )
-			analyser.Reset();
-		else
-			hostDt = step;
-	}
-	lastNow = now;
+		lastHostTime = hostTime;
 
-	{
-		float bins[ audio::kBins ] = {};
-		int count                  = 0;
-		if( const ParamInfo* info = FindParamInfo( PT_AUDIO ) )
+		//---------------------------------------------------------------
+		// Time. A backwards or large step is a jump -- a clip trigger or a
+		// scrub: no sky time passes across it, and the audio analyser starts
+		// over (primed, so the first hit after it still counts).
+		//---------------------------------------------------------------
+		UpdateClock();
+		if( settledJump )
 		{
-			count = static_cast< int >( std::min< size_t >( info->elements.size(), audio::kBins ) );
-			for( int i = 0; i < count; ++i )
-				bins[ i ] = info->elements[ static_cast< size_t >( i ) ].value;
+			lastNow     = -1.0;
+			settledJump = false;
 		}
-		audio::Settings settings;
-		settings.sensitivity = std::clamp( params[ PT_AUDIO_SUBSTORM ], 0.0f, 1.0f );
-		analyser.SetPrimingForTest( !unprimed );
-		analyser.Update( bins, count, static_cast< float >( hostDt ), settings );
-		if( params[ PT_AUDIO_SUBSTORM ] > 0.0f && analyser.Fired() )
-			++substormPresses;
-	}
+		double hostDt = 0.0;
+		if( lastNow >= 0.0 )
+		{
+			const double step = now - lastNow;
+			if( step < 0.0 || step > kMaxFrameDelta )
+				analyser.Reset();
+			else
+				hostDt = step;
+		}
+		lastNow = now;
 
-	frameDt = hostDt * SpeedFromParam( Effective( PT_SPEED ) );
-	skyTime += frameDt;
+		{
+			float bins[ audio::kBins ] = {};
+			int count                  = 0;
+			if( const ParamInfo* info = FindParamInfo( PT_AUDIO ) )
+			{
+				count = static_cast< int >( std::min< size_t >( info->elements.size(), audio::kBins ) );
+				for( int i = 0; i < count; ++i )
+					bins[ i ] = info->elements[ static_cast< size_t >( i ) ].value;
+			}
+			audio::Settings settings;
+			settings.sensitivity = std::clamp( params[ PT_AUDIO_SUBSTORM ], 0.0f, 1.0f );
+			analyser.SetPrimingForTest( !unprimed );
+			analyser.Update( bins, count, static_cast< float >( hostDt ), settings );
+			if( params[ PT_AUDIO_SUBSTORM ] > 0.0f && analyser.Fired() )
+				++substormPresses;
+		}
+
+		frameDt = hostDt * SpeedFromParam( Effective( PT_SPEED ) );
+		skyTime += frameDt;
+	}
 
 	//-------------------------------------------------------------------
 	// Everything allocated before anything is bound.
@@ -620,11 +677,14 @@ FFResult BorealPlugin::ProcessOpenGL( ProcessOpenGLStruct* pgl )
 	buildView( width, height );
 
 	//-------------------------------------------------------------------
-	// The engine: take the previous job's sheet, post this frame's.
+	// The engine: take the previous job's sheet, post this frame's. Not on a
+	// repeat: the pipeline is one job deep, so a second Wait() in the same
+	// instant would show the NEXT sheet, and the output and the preview
+	// would be a frame apart.
 	//-------------------------------------------------------------------
 	if( frozen )
 		shown = frozenSnapshot;
-	else
+	else if( !repeat )
 	{
 		engine::Engine::Job job;
 		job.skyTime   = skyTime;
@@ -648,62 +708,70 @@ FFResult BorealPlugin::ProcessOpenGL( ProcessOpenGLStruct* pgl )
 	}
 
 	//-------------------------------------------------------------------
-	// 1. Splat.
+	// 1-3: the footprint maps. A repeat keeps this frame's: the production,
+	// the populations and the occupancy are all the instant's state.
 	//-------------------------------------------------------------------
-	splat( shown );
-
-	//-------------------------------------------------------------------
-	// 2. Update the populations.
-	//-------------------------------------------------------------------
-	const float mapS = std::asinh( kMapU / kMapA );
+	if( !repeat )
 	{
-		PassBuffer& target = state[ 1 - stateIndex ];
-		ScopedFBOBinding fbo( target.GetGLID(), ScopedFBOBinding::RB_REVERT );
-		glViewport( 0, 0, kMapSize, kMapSize );
-		ScopedShaderBinding shader( updateShader.GetGLID() );
-		bindUnit( 0, state[ stateIndex ].TextureID() );
-		bindUnit( 1, production.TextureID() );
-		bindUnit( 2, columnTexture );
-		updateShader.Set( "State", 0 );
-		updateShader.Set( "Production", 1 );
-		updateShader.Set( "Columns", 2 );
-		updateShader.Set( "LnLow", static_cast< float >( std::log( emission::kLowKeV ) ) );
-		updateShader.Set( "LnHigh", static_cast< float >( std::log( emission::kHighKeV ) ) );
-		updateShader.Set( "MapA", kMapA );
-		updateShader.Set( "MapS", mapS );
-		updateShader.Set( "MapSize", static_cast< float >( kMapSize ) );
-		updateShader.Set( "Dt", static_cast< float >( frameDt ) );
-		const float wind = WindFromParam( Effective( PT_WIND ) );
-		//Eastward geographic wind, in (magnetic east, poleward) components.
-		updateShader.Set( "Wind", wind * view.magEast[ 0 ], wind * view.magPole[ 0 ] );
-		updateShader.Set( "Diffusion", diffusion ? static_cast< float >( std::sqrt( 8.0 * kRedDiffusion * std::max( frameDt, 0.0 ) ) ) : 0.0f );
-		quad.Draw();
-		unbindTextureUnits( 3 );
-	}
-	stateIndex = 1 - stateIndex;
+		const float mapS = std::asinh( kMapU / kMapA );
 
-	//-------------------------------------------------------------------
-	// 3. Occupancy, and its mip chain.
-	//-------------------------------------------------------------------
-	{
-		ScopedFBOBinding fbo( occupancy.GetGLID(), ScopedFBOBinding::RB_REVERT );
-		glViewport( 0, 0, kMapSize, kMapSize );
-		ScopedShaderBinding shader( occupancyShader.GetGLID() );
-		bindUnit( 0, state[ stateIndex ].TextureID() );
-		bindUnit( 1, production.TextureID() );
-		bindUnit( 2, columnTexture );
-		occupancyShader.Set( "State", 0 );
-		occupancyShader.Set( "Production", 1 );
-		occupancyShader.Set( "Columns", 2 );
-		occupancyShader.Set( "LnLow", static_cast< float >( std::log( emission::kLowKeV ) ) );
-		occupancyShader.Set( "LnHigh", static_cast< float >( std::log( emission::kHighKeV ) ) );
-		occupancyShader.Set( "MapSize", static_cast< float >( kMapSize ) );
-		occupancyShader.Set( "A5577", static_cast< float >( emission::kA5577 ) );
-		occupancyShader.Set( "ARed", static_cast< float >( emission::kA6300 + emission::kA6364 ) );
-		quad.Draw();
-		unbindTextureUnits( 3 );
+		//---------------------------------------------------------------
+		// 1. Splat.
+		//---------------------------------------------------------------
+		splat( shown );
+
+		//---------------------------------------------------------------
+		// 2. Update the populations.
+		//---------------------------------------------------------------
+		{
+			PassBuffer& target = state[ 1 - stateIndex ];
+			ScopedFBOBinding fbo( target.GetGLID(), ScopedFBOBinding::RB_REVERT );
+			glViewport( 0, 0, kMapSize, kMapSize );
+			ScopedShaderBinding shader( updateShader.GetGLID() );
+			bindUnit( 0, state[ stateIndex ].TextureID() );
+			bindUnit( 1, production.TextureID() );
+			bindUnit( 2, columnTexture );
+			updateShader.Set( "State", 0 );
+			updateShader.Set( "Production", 1 );
+			updateShader.Set( "Columns", 2 );
+			updateShader.Set( "LnLow", static_cast< float >( std::log( emission::kLowKeV ) ) );
+			updateShader.Set( "LnHigh", static_cast< float >( std::log( emission::kHighKeV ) ) );
+			updateShader.Set( "MapA", kMapA );
+			updateShader.Set( "MapS", mapS );
+			updateShader.Set( "MapSize", static_cast< float >( kMapSize ) );
+			updateShader.Set( "Dt", static_cast< float >( frameDt ) );
+			const float wind = WindFromParam( Effective( PT_WIND ) );
+			//Eastward geographic wind, in (magnetic east, poleward) components.
+			updateShader.Set( "Wind", wind * view.magEast[ 0 ], wind * view.magPole[ 0 ] );
+			updateShader.Set( "Diffusion", diffusion ? static_cast< float >( std::sqrt( 8.0 * kRedDiffusion * std::max( frameDt, 0.0 ) ) ) : 0.0f );
+			quad.Draw();
+			unbindTextureUnits( 3 );
+		}
+		stateIndex = 1 - stateIndex;
+
+		//---------------------------------------------------------------
+		// 3. Occupancy, and its mip chain.
+		//---------------------------------------------------------------
+		{
+			ScopedFBOBinding fbo( occupancy.GetGLID(), ScopedFBOBinding::RB_REVERT );
+			glViewport( 0, 0, kMapSize, kMapSize );
+			ScopedShaderBinding shader( occupancyShader.GetGLID() );
+			bindUnit( 0, state[ stateIndex ].TextureID() );
+			bindUnit( 1, production.TextureID() );
+			bindUnit( 2, columnTexture );
+			occupancyShader.Set( "State", 0 );
+			occupancyShader.Set( "Production", 1 );
+			occupancyShader.Set( "Columns", 2 );
+			occupancyShader.Set( "LnLow", static_cast< float >( std::log( emission::kLowKeV ) ) );
+			occupancyShader.Set( "LnHigh", static_cast< float >( std::log( emission::kHighKeV ) ) );
+			occupancyShader.Set( "MapSize", static_cast< float >( kMapSize ) );
+			occupancyShader.Set( "A5577", static_cast< float >( emission::kA5577 ) );
+			occupancyShader.Set( "ARed", static_cast< float >( emission::kA6300 + emission::kA6364 ) );
+			quad.Draw();
+			unbindTextureUnits( 3 );
+		}
+		occupancy.GenerateMipmaps();
 	}
-	occupancy.GenerateMipmaps();
 
 	//-------------------------------------------------------------------
 	// 4. March.
@@ -828,6 +896,7 @@ FFResult BorealPlugin::ProcessOpenGL( ProcessOpenGLStruct* pgl )
 //---------------------------------------------------------------------------
 FFResult BorealPlugin::DeInitGL()
 {
+	ScopedGLState restore;
 	for( FFGLShader* shader : { &splatShader, &updateShader, &occupancyShader, &marchShader, &allSkyShader, &compositeShader } )
 		shader->FreeGLResources();
 	quad.Release();
@@ -847,6 +916,9 @@ FFResult BorealPlugin::DeInitGL()
 		glDeleteTextures( 1, &columnTexture );
 	splatVBO = splatVAO = shapeTexture = columnTexture = 0;
 	tablesActivity = -1.0;
+	//The maps are gone: the next draw has to make a frame, whatever its time.
+	lastHostTime = -1.0;
+	repeatRun    = 0;
 	return FF_SUCCESS;
 }
 

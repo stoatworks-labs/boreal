@@ -7,6 +7,8 @@
 
 #if defined( _WIN32 )
 	#include <windows.h>
+#else
+	#include <sys/stat.h>
 #endif
 
 namespace boreal::diag
@@ -67,8 +69,12 @@ void createDirectories( const std::string& path )
 	}
 	CreateDirectoryA( path.c_str(), nullptr );
 #else
-	std::string command = "mkdir -p '" + path + "'";
-	(void)std::system( command.c_str() );
+	//mkdir(2) one component at a time, never `mkdir -p` through std::system:
+	//that forked a shell inside the host (3-8 ms), and a quote in $HOME broke
+	//the command, so the folder -- and the log -- never appeared.
+	for( size_t i = 1; i <= path.size(); ++i )
+		if( i == path.size() || path[ i ] == '/' )
+			(void)::mkdir( path.substr( 0, i ).c_str(), 0755 );//EEXIST is fine
 #endif
 }
 
