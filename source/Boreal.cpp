@@ -44,7 +44,8 @@ int optionIndex( float value, int count )
 }
 
 constexpr int kClockVotes        = 4;
-constexpr double kMaxFrameDelta  = 0.25;//host seconds; a bigger step is a jump
+//The frame-step rule (a slow frame against a jump) is kMaxFrameStep and
+//kJumpSeconds, in Boreal.h, where the harness can reach it.
 /// Resolume draws each instant two or more times (output, preview,
 /// thumbnails), restating the same time. A draw whose host time moved by less
 /// than this is the last frame again; more than kMaxRepeats in a row is a
@@ -623,9 +624,11 @@ FFResult BorealPlugin::ProcessOpenGL( ProcessOpenGLStruct* pgl )
 		lastHostTime = hostTime;
 
 		//---------------------------------------------------------------
-		// Time. A backwards or large step is a jump -- a clip trigger or a
+		// Time. A backwards or long step is a jump -- a clip trigger or a
 		// scrub: no sky time passes across it, and the audio analyser starts
-		// over (primed, so the first hit after it still counts).
+		// over (primed, so the first hit after it still counts). A slow frame
+		// is not a jump (kJumpSeconds): it moves the sky by at most
+		// kMaxFrameStep and the analyser by all of it.
 		//---------------------------------------------------------------
 		UpdateClock();
 		if( settledJump )
@@ -633,14 +636,17 @@ FFResult BorealPlugin::ProcessOpenGL( ProcessOpenGLStruct* pgl )
 			lastNow     = -1.0;
 			settledJump = false;
 		}
-		double hostDt = 0.0;
+		double hostDt = 0.0, audioDt = 0.0;
 		if( lastNow >= 0.0 )
 		{
 			const double step = now - lastNow;
-			if( step < 0.0 || step > kMaxFrameDelta )
+			if( step < 0.0 || step > jumpSeconds )
 				analyser.Reset();
 			else
-				hostDt = step;
+			{
+				hostDt  = std::min( step, maxFrameStep );
+				audioDt = step;
+			}
 		}
 		lastNow = now;
 
@@ -656,7 +662,7 @@ FFResult BorealPlugin::ProcessOpenGL( ProcessOpenGLStruct* pgl )
 			audio::Settings settings;
 			settings.sensitivity = std::clamp( params[ PT_AUDIO_SUBSTORM ], 0.0f, 1.0f );
 			analyser.SetPrimingForTest( !unprimed );
-			analyser.Update( bins, count, static_cast< float >( hostDt ), settings );
+			analyser.Update( bins, count, static_cast< float >( audioDt ), settings );
 			if( params[ PT_AUDIO_SUBSTORM ] > 0.0f && analyser.Fired() )
 				++substormPresses;
 		}

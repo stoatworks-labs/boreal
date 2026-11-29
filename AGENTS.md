@@ -376,6 +376,22 @@ every frame, about 1 MB; it reuses one now, and `--heap` bounds a frame at 64 KB
 decided the host's unit; now it's decided by instant 4 and the switch from the
 wall clock takes no step.
 
+**A slow frame is not a jump.** Any host step over 0.25 s was a jump (no sky
+time, `analyser.Reset()`), so below 4 fps every frame was one: in Arena 7.27.1
+on win-lab (llvmpipe) the first 0.1.1 CI build's sky never moved (noise floor
+0.00; Speed, Sheet Strength, Curl Size, Disturbance, Drift and Activity dead),
+and Audio Substorm could not fire, since a reset frame reports no flux. 0.1.0
+had the same limit and hid it: counting every draw, its vote could stay
+undecided (the trap above), leaving it on the wall clock, whose draw-to-draw
+steps are short; fixing the vote unmasked the limit. (Reproduced in the
+harness, not read from win-lab's log.) Now only a step backwards or over
+`kJumpSeconds` (4 s) is a jump; any other advances the sky by at most
+`kMaxFrameStep` (1 s) and tells the analyser the real step. `--slow`: 0% of
+real-time pace and 35 of 35 frames still on the old rule at 300 ms, 600 ms
+and ~1 s a frame, 96-100% now; the 60 fps films are byte-identical. Left
+alone: the onset bar includes 1 − e^−dt of the frame's own flux, so at Audio
+Substorm 0.8 no hit fires on a frame over 0.96 s (2.0 s at 1).
+
 **macOS make keeps one-second timestamps.** An edit saved in the same second as
 the last build can be skipped. Delete the `.o` files to force it; touching them
 doesn't help.
@@ -420,6 +436,7 @@ GL. The pixel rows run in `tools/verify.sh`, on this Mac's GPU.
 | `--repeats` | bit-exact | three draws an instant against one, 150 frames at 16× with beats and a Substorm | 320×180; the same picture through the same driver |
 | `--follower` | exact | no time passed, no envelope moved | CPU: the analyser |
 | `--clock` | unit by instant 4; no step over a frame | the vote's own window | CPU clock path |
+| `--slow` | no still frame after the unit; ≥ 80% of Speed × real time; a slow hit fires, a jump moves nothing | the old rule gives 0%; the 1 s cap gives 96% at ~1 s frames | 64×36; the clock path, not pixels |
 | `--diag`, `--heap` | 2 ms constructor; 64 KB a frame | a host's scan; the driver's own ~2 KB | not pixels |
 | `--quadrants` | footprints in every quadrant of the sky | the half-sky defect it was written for | square fisheye; a count, not a tolerance |
 

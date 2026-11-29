@@ -25,7 +25,7 @@ perspective. Rendered by the plugin's offline harness rather than captured from 
 > collisional-quenching formula at all 721 heights to 1.6×10⁻⁷. With the flux off, the green and
 > red lines decay as their lifetimes say to 8×10⁻⁶ and 5×10⁻⁵. The rays meet the magnetic zenith
 > to 0.07–0.32 px at three rasters in both hemispheres. With Mix at 0, or no light, the Over effect
-> returns the clip bit-exact. Sixteen deliberately wrong models are all detected, three
+> returns the clip bit-exact. Seventeen deliberately wrong models are all detected, three
 > one-character mutants of the shipped code are all caught, and all 39 parameters across the two
 > plugins measurably do something. On macOS, as of v0.1.1, both plugins have had their **preset
 > menus checked in Arena 7.29**: every preset is listed, and applying each one gives exactly the
@@ -408,10 +408,11 @@ behaves as it does in the source.
 ## Time comes from the host
 
 The sky moves in sky time, which is the host's clock times Speed, so a paused composition freezes
-the display. A step backwards in the host's clock, or a jump forwards of more than a quarter of a
-second (a clip trigger or a scrub), passes no sky time at all: the display carries on from where
-it was rather than lurching. The audio analyser starts over at such a jump, primed so that the
-first hit after it still counts.
+the display. A step backwards in the host's clock, or a jump forwards of more than four seconds
+(a clip trigger or a scrub), passes no sky time at all: the display carries on from where it was
+rather than lurching. The audio analyser starts over at such a jump, primed so that the first hit
+after it still counts. Any shorter step is a frame, however slow, and moves the sky by at most a
+second of the host's clock (times Speed), so one long frame doesn't lurch it either.
 
 For the first few frames after it loads, the plugin runs on its own steady clock while it works out
 whether the host counts time in seconds or milliseconds. Then it switches to the host's.
@@ -446,6 +447,14 @@ The charge sheet is computed on the CPU, on up to four threads. An RK4 step cost
 nodes, 3.8–4.1 ms at 2048 and 13–15 ms at the 4096-node cap. The defaults reach the cap after about
 a minute of sky time. A step is 0.8 s of sky time at the defaults, so at 4× one frame in twelve
 waits for it. A higher Speed means more steps per frame.
+
+**On a slow machine the sky still moves.** On software rendering, or anything drawing only a frame
+or two a second, every frame is a long step in the host's clock. Before v0.1.1 a step of more than
+a quarter of a second counted as a jump, so there the sky stood still and the motion controls
+seemed to do nothing. Now a frame of up to four seconds moves the sky by up to a second (times
+Speed), so below one frame a second it runs slower than Speed says, but it runs. The audio analyser
+keeps its history too, though a beat needs a short enough frame to register: up to about 0.56 s at
+Audio Substorm 0.5, 0.96 s at 0.8 and 2 s at 1, so on a slow machine raise Audio Substorm.
 
 Nothing was timed inside Resolume, and nothing was timed on Windows.
 
@@ -504,7 +513,8 @@ corona's vanishing point; the airglow's brightening towards the horizon; the ext
 effect leaving the clip bit-exact where it must; bit-identical frames from the same seed through a
 substorm; the first audio hit after a trigger; and the GL state handed back to the host. From
 v0.1.1 also: three draws an instant giving one draw's frames, the audio follower standing still
-when no time passes, the clock's unit decided from Resolume-like draws, the log folder made under
+when no time passes, the clock's unit decided from Resolume-like draws, the sky moving at a frame
+or two a second while a scrub or a clip trigger still passes no sky time, the log folder made under
 a path with a quote in it, and a frame allocating almost nothing. Every
 check also runs against a deliberately wrong model and must fail it, and a sweep fails if any
 control does nothing.

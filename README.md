@@ -186,6 +186,13 @@ anything.
 - **Audio Flux follows the music.** The level follower moved on a draw that took no time, so
   in Resolume it sat near full for any sound. Now no time means no change, and Audio Flux
   follows the level against its recent peak, as it was meant to.
+- **The sky keeps moving on a slow machine.** A step of more than a quarter of a second in the
+  host's clock was taken as a jump: no sky time passed and the audio analyser started over.
+  Below four frames a second every frame is such a step, so on software rendering the sky could
+  stand still, Speed, Sheet Strength, Curl Size, Disturbance and Drift looked dead, and Audio
+  Substorm never fired. Now any step up to 4 s is a frame: it moves the sky by up to a second
+  (times Speed), and the analyser keeps its history. A step backwards, or of more than 4 s (a
+  clip trigger or a scrub), is still a jump. At normal frame rates nothing changes, bit for bit.
 - **Keyed edges stay bright** on SW Boreal Over with Sky Mask on *Alpha*: the sky now goes in
   behind the clip's own premultiplied colour (clip + sky × (1 − alpha)), so soft edges no longer
   go dark. Opaque pixels are bit-exact as before.
@@ -238,10 +245,11 @@ What's measured, on this Mac:
 | repeats | each instant drawn three times, as Resolume does, through 150 frames at 16× with beats into the audio controls and a Substorm: **0 of 8,640,000** floats differ from one draw, both plugins (run against v0.1.0's code, a shorter comparison had 197,434 and 214,022 of 288,000 differ); verify also films 90 frames both ways and compares the bytes |
 | follower | a draw that takes no time moves no envelope; 10 s of beats with every frame drawn twice gives the same 19 onsets and **0 of 600** levels differ (v0.1.0: 561 of 600) |
 | clock | Resolume-like draws, repeats late in the frame included, decide the unit by instant 4 and the switch from the wall clock takes no step |
+| slow | Resolume's millisecond clock at 300 ms, 600 ms and about 1 s a frame, three draws an instant (and twelve), both plugins: the sky runs at **96–100%** of Speed × real time with no frame standing still (the old quarter-second rule: **0%**, 35 of 35 frames still); a hit on a slow frame fires a substorm; a 30 s scrub and a 60 s clip trigger pass no sky time and start the analyser over |
 | diag | the first constructors take 88 µs and 8 µs and touch no disk; a log folder with a quote and a `$` in its path is made and written |
 | heap | a frame allocates **1.8 KB** on the render thread, the driver's own included (v0.1.0: about 1 MB) |
 | presets | `tools/arena_presets_table.py --check` holds `presets/arena.json` to `source/Presets.h`, and the preset kit's `build . --check` holds the compiled-in XML to `presets/arena.json` |
-| negative controls | **16** deliberately wrong models, **all 16** detected, a missing repeat guard among them |
+| negative controls | **17** deliberately wrong models, **all 17** detected, a missing repeat guard and the old quarter-second jump among them |
 | mutants | **3** one-character changes (two GLSL, one engine), **all 3** caught |
 | dead controls | **39** parameters over both plugins, all live |
 | browser demo | its ten shader pieces, the NRLMSIS table and the seven preset rows are byte-identical to the plugin's (`demo/tools/check_shaders.py`); its JavaScript port of the CPU half is checked by nobody but a reader |
@@ -310,6 +318,7 @@ The offline harness renders the plugin's own classes, headless:
     ./build/brtest --defaults --names --state
     ./build/brtest --repeats          three draws an instant give one draw's frames
     ./build/brtest --follower         no time passed, no envelope moved
+    ./build/brtest --slow             a frame or two a second still moves the sky; a jump still doesn't
     ./build/brtest --clock --diag --heap
     ./build/brtest --repeat 3 ...     any render or film with every instant drawn 3 times
     ./build/brtest --negative         every check above, against a wrong model

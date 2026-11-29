@@ -47,11 +47,13 @@ or anything that decides what one lifetime per line means.
   moves no envelope), `--clock` (the unit decided from Resolume-like draws, the
   switch from the wall clock without a step), `--diag` (constructors in
   microseconds, no disk; the log folder made under a path with a quote and a `$`),
-  `--heap` (a frame allocates under 64 KB; it's 1.8 KB).
+  `--slow` (Resolume's ms clock at 0.3-1 s a frame: the sky keeps pace and beats
+  still fire; a 30 s scrub is still a jump), `--heap` (a frame allocates under
+  64 KB; it's 1.8 KB).
 - `--repeat N` draws every frame N times at the same host time in any mode
   (render, `--pipe`, `--film`, a check). verify's "Repeats" step films 90 frames
   at `--repeat 1` and `--repeat 3` for each plugin and compares the bytes.
-- **The checks can fail**: `--negative` (16 wrong models, the repeat guard
+- **The checks can fail**: `--negative` (17 wrong models, the repeat guard
   removed among them), `tools/mutate.sh` (one character of GLSL and engine).
 - What CI runs: `--offline` (the checks that need no GL context, and their
   negative controls; says loudly that the pixel checks were not run) and

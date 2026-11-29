@@ -1027,7 +1027,8 @@ const kOccThreshold = 1e-5;
 const kMaxMarchSteps = 400;
 const kRayShortest = 0.5;
 const kRedDiffusion = 0.5;
-const kMaxFrameDelta = 0.25;
+const kMaxFrameStep = 1.0;
+const kJumpSeconds = 4.0;
 const kRayTerms = 8;
 const kDetailFractions = [0.25, 0.5, 0.75, 1.0];
 const MAP_S = Math.asinh(kMapU / kMapA);
@@ -1168,14 +1169,16 @@ function createRenderer(gl, quad) {
       }
 
       //------------------------------------------------------------------
-      // Time: a backwards or large step is a jump, across which no sky time
-      // passes. The kit's clock is already in seconds, so the plugin's vote on
-      // the host's unit has nothing to decide here.
+      // Time: a backwards step, or one over kJumpSeconds, is a jump, across
+      // which no sky time passes; any other is a frame, however slow, and
+      // moves the sky by at most kMaxFrameStep (Boreal.h). The kit's clock is
+      // already in seconds, so the plugin's vote on the host's unit has
+      // nothing to decide here.
       //------------------------------------------------------------------
       let hostDt = 0;
       if (lastNow >= 0) {
         const step = time - lastNow;
-        if (!(step < 0 || step > kMaxFrameDelta)) hostDt = step;
+        if (!(step < 0 || step > kJumpSeconds)) hostDt = Math.min(step, kMaxFrameStep);
       }
       lastNow = time;
       const frameDt = hostDt * P.SpeedFromParam(eff('speed'));

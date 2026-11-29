@@ -99,6 +99,15 @@ public:
 	{
 		repeatGuard = on;
 	}
+	/// The frame-step rule: the most sky time (host seconds) one frame carries,
+	/// and the step past which a frame is a jump. (0.25, 0.25) is the old
+	/// quarter-second rule, which froze the sky below 4 fps (--slow's negative
+	/// control).
+	void SetFrameRuleForTest( double maxStep, double jumpAbove )
+	{
+		maxFrameStep = maxStep;
+		jumpSeconds  = jumpAbove;
+	}
 	/// The wall clock the unit vote measures against, in seconds; negative is
 	/// the real one. --clock drives Resolume's draw timing with it.
 	void SetWallTimeForTest( double seconds )
@@ -208,6 +217,23 @@ private:
 	int secondsVotes = 0, millisVotes = 0;
 	double now = 0.0, lastNow = -1.0;
 	bool settledJump = false;
+	/// The host clock, frame to frame, in host seconds. A step backwards, or
+	/// forward by more than kJumpSeconds, is a jump -- a clip trigger or a
+	/// scrub: no sky time passes across it and the audio analyser starts over.
+	/// Anything else is a frame, however slow: Resolume on software GL draws
+	/// one or two a second, and a quarter-second limit made every one of those
+	/// a jump, so the sky stood still and the analyser was reset every frame
+	/// (0.1.1's first build in Arena on win-lab; 0.1.0 had the same limit but
+	/// ran on the wall clock draw to draw, never having decided the unit).
+	/// A frame carries at most kMaxFrameStep of sky time (times Speed), so one
+	/// long frame -- a hitch, or a scrub shorter than kJumpSeconds -- moves the
+	/// sky by a second at most; the analyser is told the real step. The members
+	/// are the harness's handle (--slow's negative control); nothing else
+	/// changes them.
+	static constexpr double kMaxFrameStep = 1.0;
+	static constexpr double kJumpSeconds  = 4.0;
+	double maxFrameStep = kMaxFrameStep;
+	double jumpSeconds  = kJumpSeconds;
 	double skyTime   = 0.0;
 	double frameDt   = 0.0;///< sky seconds this frame
 	/// The host time of the last draw that counted as a frame, in host units,

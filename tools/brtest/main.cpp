@@ -434,16 +434,23 @@ enum class AudioFeed
 	Pulses///< a bass-heavy spectrum with a hit every half second
 };
 
-void feedAudio( BorealPlugin& plugin, double seconds, AudioFeed feed )
+/// The pulses' bass-heavy spectrum at one strength: 0.15 is the floor between
+/// hits, 1.65 a hit.
+void feedStrike( BorealPlugin& plugin, float strike )
 {
-	const double beat  = std::fmod( seconds, 0.5 );
-	const float strike = feed == AudioFeed::Pulses ? static_cast< float >( 0.15 + 1.5 * std::exp( -beat / 0.06 ) ) : 0.0f;
 	for( int bin = 0; bin < audio::kBins; ++bin )
 	{
 		const float across = static_cast< float >( bin ) / static_cast< float >( audio::kBins - 1 );
 		const float shape  = 0.7f * ( 1.0f - across ) * ( 1.0f - across ) + 0.2f * ( 0.5f + 0.5f * std::sin( 25.0f * across ) );
 		plugin.SetParamElementValue( PT_AUDIO, static_cast< unsigned int >( bin ), shape * strike );
 	}
+}
+
+void feedAudio( BorealPlugin& plugin, double seconds, AudioFeed feed )
+{
+	const double beat  = std::fmod( seconds, 0.5 );
+	const float strike = feed == AudioFeed::Pulses ? static_cast< float >( 0.15 + 1.5 * std::exp( -beat / 0.06 ) ) : 0.0f;
+	feedStrike( plugin, strike );
 }
 
 //---------------------------------------------------------------------------
@@ -807,6 +814,7 @@ struct Perturb
 	bool defaultsShifted    = false;///< --defaults expects preset row 2 to be the defaults
 	bool quadrantsClip      = false;///< --quadrants: the march drops every footprint equatorward of the observer
 	bool repeatsUnguarded   = false;///< --repeats: every draw counted as a frame (no repeat guard)
+	bool slowQuarterSecond  = false;///< --slow: the old rule, any step over 0.25 s a jump
 };
 
 using CheckFn = int ( * )( const Perturb& );
@@ -2627,6 +2635,159 @@ int runClock( const Perturb& )
 }
 
 //===========================================================================
+// --slow: a slow machine. Resolume on software GL (win-lab's llvmpipe) draws
+// a frame or two a second, so every frame's step is the whole interval, and
+// that is still a frame, not a jump: the sky must keep moving, and the audio
+// analyser must keep its history. A clip trigger (backwards) or a scrub
+// (seconds forward) is still a jump: no sky time, the analyser starts over.
+// With the old quarter-second rule any step over 0.25 s was a jump, so below
+// 4 fps the sky froze and the analyser was reset every frame (Audio Substorm
+// never fired, Audio Flux sat at full): 0.1.1's first build in Arena on win-lab.
+//===========================================================================
+/// Resolume as a slow machine draws it: milliseconds an hour in, each instant
+/// drawn `draws` times, the draws spread across the frame they take.
+struct SlowHost
+{
+	Rig& rig;
+	int draws   = 3;
+	double host = 3600.0;///< seconds; sent as milliseconds
+	double wall = 100.0;
+
+	/// The next instant, `step` host seconds on (negative goes back), taking
+	/// `frame` wall seconds to draw.
+	bool Instant( double step, double frame )
+	{
+		host += step;
+		for( int d = 0; d < draws; ++d )
+		{
+			rig.plugin.SetWallTimeForTest( wall + frame * d / draws );
+			rig.plugin.SetTime( host * 1000.0 );
+			if( !rig.Draw() )
+				return false;
+		}
+		wall += frame;
+		return true;
+	}
+};
+
+int runSlow( const Perturb& perturb )
+{
+	std::printf( "\n=== slow: a frame or two a second is still a frame -- the sky moves and the analyser keeps its history; "
+	             "a jump still passes no sky time\n" );
+	//Audio Substorm 1 for the 1 s frames: at 0.8 the onset bar is 1.62x a
+	//running mean that takes in 1 - e^-dt of the frame's own flux, so no hit
+	//can clear it on a frame longer than ln(1.62/0.62) = 0.96 s, reset or not
+	//(the analyser's own limit; at 1 it is ln(1.15/0.15) = 2.0 s).
+	struct Case
+	{
+		const char* what;
+		bool effect;
+		double interval;///< seconds a frame
+		double spread;  ///< +- this fraction, frame to frame
+		int draws;
+		float sensitivity;///< Audio Substorm
+		int minBeats;     ///< substorms from 40 frames of beats, at least
+	};
+	const Case cases[] = {
+		{ "source, 300 ms a frame", false, 0.3, 0.0, 3, 0.8f, 5 },
+		{ "source, 600 ms a frame", false, 0.6, 0.0, 3, 0.8f, 5 },
+		{ "source, about 1 s a frame (0.85-1.15 s)", false, 1.0, 0.15, 3, 1.0f, 3 },
+		{ "source, 600 ms a frame, 12 draws an instant (past the repeat guard's 8)", false, 0.6, 0.0, 12, 0.8f, 5 },
+		{ "Over, 600 ms a frame", true, 0.6, 0.0, 3, 0.8f, 5 },
+	};
+	for( const Case& c : cases )
+	{
+		Rig rig( c.effect );
+		if( !rig.Init( 64, 36 ) )
+			return 1;
+		rig.plugin.SetClockScaleForTest( 0.0 );//vote, as in a host
+		if( perturb.slowQuarterSecond )
+			rig.plugin.SetFrameRuleForTest( 0.25, 0.25 );
+		rig.Set( PT_AUDIO_SUBSTORM, c.sensitivity );
+		if( c.effect )
+			rig.Set( PT_ILLUMINATION, 0.5f );
+		const double speed = SpeedFromParam( rig.plugin.GetFloatParameter( PT_SPEED ) );
+		SlowHost host { rig, c.draws };
+
+		//40 frames of beats. Counted from the frame after the unit is decided
+		//(that one restarts the step, by design).
+		int settledAt = -1, counted = 0, frozen = 0;
+		double sky = 0.0, want = 0.0;
+		const unsigned long long substormsBefore = rig.plugin.SubstormsFired();
+		for( int k = 0; k < 40; ++k )
+		{
+			const double step = c.interval * ( 1.0 + c.spread * std::sin( 12.9898 * ( k + 1 ) ) );
+			feedAudio( rig.plugin, host.host + step, AudioFeed::Pulses );
+			const double before = rig.plugin.SkyTime();
+			if( !host.Instant( step, step ) )
+				return 1;
+			const double moved = rig.plugin.SkyTime() - before;
+			if( settledAt >= 0 )
+			{
+				++counted;
+				frozen += moved <= 0.0;
+				sky += moved;
+				want += speed * step;
+			}
+			if( settledAt < 0 && rig.plugin.ClockScale() != 0.0 )
+				settledAt = k;
+		}
+		const unsigned long long beats = rig.plugin.SubstormsFired() - substormsBefore;
+
+		//The analyser's history, then the jumps. Four quiet frames, then a hit:
+		//on a slow frame it fires (the quiet frames are its "before"); on a
+		//jump it cannot, because the analyser starts over and the first frame
+		//after that reports no rise.
+		struct Probe
+		{
+			double sky                   = 0.0;
+			unsigned long long substorms = 0;
+		};
+		auto probe = [ & ]( double step, Probe& out ) {
+			feedStrike( rig.plugin, 0.15f );
+			for( int q = 0; q < 4; ++q )
+				if( !host.Instant( c.interval, c.interval ) )
+					return false;
+			feedStrike( rig.plugin, 1.65f );
+			const double sky0                  = rig.plugin.SkyTime();
+			const unsigned long long substorms = rig.plugin.SubstormsFired();
+			if( !host.Instant( step, c.interval ) )
+				return false;
+			out.sky       = rig.plugin.SkyTime() - sky0;
+			out.substorms = rig.plugin.SubstormsFired() - substorms;
+			return true;
+		};
+		Probe slowHit, scrub, back, after;
+		if( !probe( c.interval, slowHit ) || !probe( 30.0, scrub ) || !probe( -60.0, back ) )
+			return 1;
+		{
+			const double sky0 = rig.plugin.SkyTime();
+			if( !host.Instant( c.interval, c.interval ) )
+				return 1;
+			after.sky = rig.plugin.SkyTime() - sky0;
+		}
+
+		const double pace = want > 0.0 ? sky / want : 0.0;
+		Check( settledAt >= 0 && settledAt <= 8 && rig.plugin.ClockScale() == 0.001 && counted > 0 && frozen == 0
+		           && pace >= 0.8 && beats >= static_cast< unsigned long long >( c.minBeats ),
+		       fmt( "%s: unit %s at frame %d; %d of %d frames after it passed no sky time; the sky ran at %.0f%% of "
+		            "Speed x real time (%.2f of %.2f s; at least 80%%); %llu substorms from 40 frames of beats at "
+		            "Audio Substorm %.1f (at least %d)",
+		            c.what, rig.plugin.ClockScale() == 0.001 ? "ms" : "NOT ms", settledAt, frozen, counted, 100.0 * pace,
+		            sky, want, beats, c.sensitivity, c.minBeats ) );
+		Check( slowHit.sky > 0.0 && slowHit.substorms == 1,
+		       fmt( "%s: a hit after four quiet frames, on a slow frame: %.3f s of sky, %llu substorm (want > 0 and 1: "
+		            "the analyser kept the quiet frames)",
+		            c.what, slowHit.sky, slowHit.substorms ) );
+		Check( scrub.sky == 0.0 && scrub.substorms == 0 && back.sky == 0.0 && back.substorms == 0 && after.sky > 0.0,
+		       fmt( "%s: a 30 s scrub and a 60 s clip trigger, each landing on a hit: %.3f and %.3f s of sky, %llu and "
+		            "%llu substorms (want 0: a jump, the analyser starts over); the frame after: %.3f s of sky",
+		            c.what, scrub.sky, back.sky, scrub.substorms, back.substorms, after.sky ) );
+	}
+	return Verdict();
+}
+
+//===========================================================================
 // --heap: the render thread's heap traffic per frame, in the steady state.
 //===========================================================================
 int runHeap( const Perturb& )
@@ -2673,7 +2834,7 @@ const std::vector< CheckEntry >& checks()
 		{ "onset", runOnset },     { "defaults", runDefaults },     { "names", runNames },
 		{ "state", runState },     { "engine", runEngine },         { "quadrants", runQuadrants },
 		{ "repeats", runRepeats }, { "follower", runFollower },     { "clock", runClock },
-		{ "heap", runHeap },
+		{ "slow", runSlow },       { "heap", runHeap },
 	};
 	return list;
 }
@@ -2724,6 +2885,7 @@ int runNegative( bool offlineOnly = false )
 	add( "quadrants", runQuadrants, "drop every footprint equatorward of the observer (the half-sky defect)", []( Perturb& p ) { p.quadrantsClip = true; } );
 	add( "defaults", runDefaults, "expect preset row 2 to be the defaults", []( Perturb& p ) { p.defaultsShifted = true; } );
 	add( "repeats", runRepeats, "count every draw as a frame (no repeat guard)", []( Perturb& p ) { p.repeatsUnguarded = true; } );
+	add( "slow", runSlow, "take any step over 0.25 s as a jump (the old rule)", []( Perturb& p ) { p.slowQuarterSecond = true; } );
 
 	if( offlineOnly )
 		cases.erase( std::remove_if( cases.begin(), cases.end(),
@@ -2787,7 +2949,7 @@ int main( int argc, char** argv )
 			             "                    does (output, preview, thumbnails). Works with any mode.\n\n"
 			             "  checks: --kh --invariants --knight --deposition --quench --lifetime --colour\n"
 			             "          --corona --vanrhijn --extinction --over-check --determinism --onset\n"
-			             "          --defaults --names --state --repeats --follower --diag --clock --heap\n"
+			             "          --defaults --names --state --repeats --follower --diag --clock --slow --heap\n"
 			             "          --negative --mutation-probe --bench --engine\n"
 			             "  --offline         the checks and negative controls that need no GL context\n" );
 			return 0;

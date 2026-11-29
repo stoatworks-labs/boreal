@@ -175,7 +175,7 @@ step "Checks"
 #---------------------------------------------------------------------------
 # Every claim the README makes, in the order the README makes them.
 for check in diag kh invariants knight deposition quench lifetime colour corona vanrhijn extinction \
-             over-check determinism onset defaults names state repeats follower clock heap; do
+             over-check determinism onset defaults names state repeats follower clock slow heap; do
 	"$BUILD/brtest" --$check || fail "brtest --$check"
 done
 python3 tools/check_presets.py || fail "the preset table"
