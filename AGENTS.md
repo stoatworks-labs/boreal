@@ -120,6 +120,19 @@ bit-identical frames with the thread on. The cost is one frame of latency and,
 at the cap, a render that waits when an RK4 step (14 ms) outlasts the GPU's
 frame — the `--bench` "worst" column.
 
+**A repeat draw is not a frame.** Resolume draws each instant two or more times
+(the output, the preview, the thumbnails) at the same host time. Up to 0.1.0
+every draw posted a job, so because the engine runs one job behind, the second
+draw of an instant showed the *next* sheet: the preview and the output were a
+frame apart and the sky ran ahead of the host's clock; the analyser and the
+clock's unit vote stepped per draw as well. From 0.1.1 a draw within
+`kRepeatSeconds` (0.5 ms) of the last re-runs only the march and the composite,
+with the snapshot it already has, and posts nothing, which also saves about
+5.7 ms per instant drawn three times at 720p and 1080p. More than
+`kMaxRepeats` (8) in a row is a stopped clock, and every draw steps again.
+`--repeats` holds three draws an instant to one, both plugins, to 0 of 8.64 M
+floats; its negative control counts every draw as a frame and must fail.
+
 ## Precipitation
 
 Local sheet strength γ_i = |W_i| / (half the length of its two segments):
@@ -334,6 +347,39 @@ result.
 **Resolume parameter names are 16 characters.** "Curtain Thickness" (the
 spec's) is 17; the control is **Thickness**, in the Precipitation group.
 
+**The audio follower: no time, no change.** The level follower's attack and
+release are per second, and a repeat draw passes no time. Up to 0.1.0 a
+zero-length step still moved the envelope, so in Resolume, with two or three
+draws an instant, the peak collapsed onto the level and Audio Flux sat near full
+for any sound. From 0.1.1 dt == 0 moves nothing; only the very first frame
+snaps. `--follower` drives 10 s of beats drawn twice a frame and gets the same
+19 onsets and 0 of 600 levels different (561 on 0.1.0's code).
+
+**Sky Mask = Alpha is premultiplied.** The clip arrives premultiplied, so the
+sky goes in as clip + sky × (1 − a). 0.1.0 mixed by alpha as if the colour were
+straight, which darkened every soft key edge (7.5×10⁻² off in the over-check's
+edge band; 1.5×10⁻⁸ now). Opaque pixels are bit-exact either way. The demo's
+copy changed with it.
+
+**GL state is the host's, in InitGL and DeInitGL too.** `GLState.h` saves and
+restores the program, the textures on units 0-7, the read framebuffer, the VAO
+and the array buffer. 0.1.0 had nine wrong per plugin after a frame and two more
+across InitGL/DeInitGL; `--state` now checks all of them.
+
+**Nothing in the constructors, nothing on the heap per frame.** The log folder
+was made through a shell, which a quote or a `$` in the path broke; it's mkdir(2)
+now, when the log opens (`--diag`). `splat()` allocated a fresh vertex buffer
+every frame, about 1 MB; it reuses one now, and `--heap` bounds a frame at 64 KB
+(it's 1.8 KB, the driver's own included).
+
+**`--clock` under repeats.** With the repeats late in a frame, 0.1.0 never
+decided the host's unit; now it's decided by instant 4 and the switch from the
+wall clock takes no step.
+
+**macOS make keeps one-second timestamps.** An edit saved in the same second as
+the last build can be skipped. Delete the `.o` files to force it; touching them
+doesn't help.
+
 Carried from the fleet and respected here: the 3+-unit scoped-binding unwind
 (`unbindTextureUnits`, units bound by hand), no geometry shader, no half floats
 for anything fed back, `ScopedFBOBinding` does not restore the viewport,
@@ -370,7 +416,11 @@ GL. The pixel rows run in `tools/verify.sh`, on this Mac's GPU.
 | `--determinism` | bit-exact | same machine, same driver | 320×180; across machines NOT claimed |
 | `--onset` | exactly 1 | deterministic feed | 160×90; the analyser is CPU, the render only clocks it |
 | `--defaults`, `--names` | exact | the preset table and the 16-byte name field | CPU (`--offline`) |
-| `--state` | exact | the GL state the host hands over is the state it gets back | 320×180; state, not pixels: raster-free |
+| `--state` | exact | the GL state the host hands over is the state it gets back, InitGL and DeInitGL included | 320×180; state, not pixels: raster-free |
+| `--repeats` | bit-exact | three draws an instant against one, 150 frames at 16× with beats and a Substorm | 320×180; the same picture through the same driver |
+| `--follower` | exact | no time passed, no envelope moved | CPU: the analyser |
+| `--clock` | unit by instant 4; no step over a frame | the vote's own window | CPU clock path |
+| `--diag`, `--heap` | 2 ms constructor; 64 KB a frame | a host's scan; the driver's own ~2 KB | not pixels |
 | `--quadrants` | footprints in every quadrant of the sky | the half-sky defect it was written for | square fisheye; a count, not a tolerance |
 
 Physics checks run in km/s/nm on the CPU and are raster-independent by
@@ -409,8 +459,12 @@ This proves the harness drives the shaders the plugin ships, not a second copy.
     source/Boreal.*            the plugin: parameters, clock, audio, buffers, passes
     source/SourcePlugin.cpp, EffectPlugin.cpp   the two registrations
     source/Presets.h           seven rows, row 1 the defaults
+    source/GLState.h           the host's GL state, saved and put back
+    source/ArenaPresets.*      writes the compiled-in presets/arena/**.xml on first load
+    presets/arena.json         Resolume's preset menu, generated (arena-extra.json for the extras)
     tools/brtest/              the harness
     tools/sweep.py, check_presets.py, mutate.sh, verify.sh
+    tools/arena_presets_table.py   presets/arena.json from Presets.h + arena-extra.json
     tools/bake_atmosphere.py, bake_colour.py    how the data were made
 
 ## Decisions taken without asking
@@ -422,6 +476,18 @@ This proves the harness drives the shaders the plugin ships, not a second copy.
 - **Seven presets**: row 1 "Boreal" (the defaults) and the spec's six. Events
   cannot be preset; "Corona" is a substorm's look, the Substorm press is the
   operator's.
+- **Ten in Resolume's own preset menu** (0.1.1): the seven rows, plus All-Sky,
+  Pink Border and Real Time in `presets/arena-extra.json` on Preset = Custom.
+  Unlike the Preset control, an Arena preset is a write: its XML sets the
+  sliders to the row's values *and* sets Preset to the row, so the dropdown and
+  the sliders agree and switching to Custom keeps the look. They keep Seed,
+  Detail and the audio controls, and on Over the Over group and Arena's
+  Opacity. The workflow: `tools/arena_presets_table.py` regenerates
+  `presets/arena.json` from `Presets.h` plus `arena-extra.json`; then
+  `~/Projects/infrastructure/stoatworks-backend/resolume-presets/arena_presets.py build .`
+  writes `presets/arena/**.xml`, which CMake compiles in; verify's "Arena
+  presets" step checks both are current. A shipped name is permanent: a preset
+  dropped or renamed later stays on users' disks.
 - **Defaults to be seen**: two arcs 250 km north, 25 erg, 4× sky time, looking
   north 25° up. 1× is on the Speed slider (and honest).
 - **NIST A values over the spec's 0.0091**; **Thickness** over "Curtain
@@ -477,7 +543,8 @@ faithful:
   (the kit has no FF_TYPE_INTEGER), Seed offering 0–99. The About block is
   absent.
 - **Preset is the plugin's override**, reproduced as `Effective()`, not the
-  kit's preset menu that writes sliders.
+  kit's preset menu that writes sliders. (Resolume's own preset menu, from
+  0.1.1, does write the sliders; the page has no equivalent.)
 - **Restart is a clock jump**: the plugin passes no sky time across a
   backwards step, so the sky carries on; Calm restarts it.
 - **Both plugins on one page**, picked by the kit's variant dropdown. The Over
@@ -497,10 +564,19 @@ renders 120 frames through each).
 
 Assumed, or not done:
 
-- **Never loaded into Resolume.** Unknown there: how 42/46 parameters in eight
-  groups present, the clock unit, the FFT bins, whether events arrive as 1 then 0.
-- **Windows never built or run.** RG32F additive blending, RGBA32F filtering and
-  the worker thread are standard but untested there.
+- ☠️ **On a Mac, Resolume has only checked the preset menus.** In Arena 7.29 on
+  macOS all ten presets of each plugin are listed, and adding each plugin with
+  each preset gives exactly the values `presets/arena.json` asks for
+  (`arena_presets.py check`, from stoatworks-backend/resolume-presets). That
+  check sets values and reads them back; the presets were drawn as stills, never
+  watched moving. Still unknown there: how 42/46 parameters in eight groups
+  present, the clock unit, the FFT bins, whether events arrive as 1 then 0. The
+  0.1.1 fixes (repeats, follower, alpha, GL state, log, heap) are checked in the
+  harness, not in Resolume.
+- **Windows has only met Arena on software rendering**: v0.1.0's CI build in the
+  fleet gate on win-lab (Arena 7.27.1, llvmpipe; see the README). v0.1.1 on
+  Windows: WINDOWS_PENDING. RG32F additive blending, RGBA32F filtering and the
+  worker thread on a real Windows GPU are untested.
 - **The yields marked assumed above**, and so the absolute brightness of red
   and pink against green. The shapes and the altitudes are physics; the
   ratios between lines are partly calibration.

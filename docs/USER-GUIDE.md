@@ -17,7 +17,7 @@ it to.
 up the field line. Every ray points at the magnetic zenith because it is a field line, seen in
 perspective. Rendered by the plugin's offline harness rather than captured from Resolume.*
 
-> **Before you rely on this:** released at **v0.1.0**, and still early days. The physics is
+> **Before you rely on this:** released at **v0.1.1**, and still early days. The physics is
 > measured rather than just asserted, by a harness that drives the plugin's own classes in a
 > headless GL context. A single wave on the plugin's own charge sheet grows at the rate derived for its kernel
 > to 2.6×10⁻¹⁰–8.7×10⁻¹⁰ /s. The ionisation peaks land at 118.7 km (1 keV) and 96.7 km (10 keV),
@@ -25,15 +25,19 @@ perspective. Rendered by the plugin's offline harness rather than captured from 
 > collisional-quenching formula at all 721 heights to 1.6×10⁻⁷. With the flux off, the green and
 > red lines decay as their lifetimes say to 8×10⁻⁶ and 5×10⁻⁵. The rays meet the magnetic zenith
 > to 0.07–0.32 px at three rasters in both hemispheres. With Mix at 0, or no light, the Over effect
-> returns the clip bit-exact. Fourteen deliberately wrong models are all detected, three
+> returns the clip bit-exact. Sixteen deliberately wrong models are all detected, three
 > one-character mutants of the shipped code are all caught, and all 39 parameters across the two
-> plugins measurably do something. It has **never been loaded into Resolume on macOS**. The one
-> host it has run in is the fleet's own test host, `oxbow`, for 120 frames through each plugin.
+> plugins measurably do something. On macOS, as of v0.1.1, both plugins have had their **preset
+> menus checked in Arena 7.29**: every preset is listed, and applying each one gives exactly the
+> values it should. That check sets values and reads them back, and the presets were drawn there
+> as stills, so it says nothing about how the sky looks moving in Resolume. The one other host
+> it has run in on a Mac is the fleet's own test host, `oxbow`, for 120 frames through each plugin.
 > On Windows, a build of v0.1.0 loads, registers and renders in Resolume Arena 7.27.1, with every
 > control matching what the plugins declare and 33 of the source's and 38 of the effect's controls
 > shown moving the picture. That was on software rendering, so it says nothing about a GPU.
 > Substorm and Calm are buttons the test never pressed, and the audio controls had no sound
-> device to listen to. Try it on a spare layer before you put it in a show.
+> device to listen to. v0.1.1 on Windows: WINDOWS_PENDING. Try it on a spare layer before you put
+> it in a show.
 >
 > This codebase was created with AI assistance, directed and reviewed by a human author.
 
@@ -155,6 +159,35 @@ to Custom to take control again, and the controls return to wherever you left th
 A preset leaves some things to you: **Seed** (which sky, not what kind), **Detail** (your machine's
 budget), the **Substorm** and **Calm** buttons, the Audio amounts, and the whole Over group.
 "Corona" has a substorm's look, but the preset doesn't press Substorm for you. That's your call.
+
+### Presets in Resolume's preset menu
+
+From v0.1.1 Resolume's own preset menu, the dropdown at the top of the source's or the effect's
+panel, has ten in both SW Boreal and SW Boreal Over: the seven above, plus three the Preset
+control doesn't have.
+
+These work differently from the Preset control, because Resolume writes them onto the sliders
+itself. Each of the seven sets Preset to its row **and** moves the Sky, Arcs, Precipitation,
+Atmosphere and Camera sliders to the row's values, so the sliders show the sky you're looking at,
+and switching Preset back to Custom keeps that sky rather than jumping back to where you left
+them. The three extras set the sliders with Preset on Custom:
+
+- **All-Sky**: the Fisheye camera, three arcs, and the oval about 60 km poleward of you, so nearly
+  overhead.
+- **Pink Border**: one hard, bright arc of fast electrons (Energy about 12.6 keV, Flux and Knight
+  high, Rays up), deep enough that its lower edge goes pink.
+- **Real Time**: the defaults at Speed 1×, so the sky moves as fast as the real one.
+
+There's nothing to install. The first time Arena or Avenue loads each plugin, it writes its own
+into `Documents/Resolume Arena/Presets/Sources/SW Boreal/` or
+`Documents/Resolume Arena/Presets/Video Effects/SW Boreal Over/` (Avenue's own folder in Avenue)
+before Resolume reads that folder, so they're there on the first launch. Loaded anywhere but
+Resolume, it writes nothing. They leave the same things to you as the Preset control does: Seed,
+Detail, the three Audio controls, the Substorm and Calm buttons, and on SW Boreal Over the whole
+Over group (Sky Mask, Mask Threshold, Illumination, Mix) and Arena's own Opacity. Boreal only
+replaces a preset it wrote and you haven't changed: edit one and yours stays, delete one and it
+stays gone. Delete a plugin's whole folder to get all of its back. Set
+`STOATWORKS_ARENA_PRESETS=off` to stop it writing anything.
 
 ---
 
@@ -324,6 +357,9 @@ running.
 **Audio Flux** — 0 to 1, default 0. The audio level brightens the display: at 1, full level
 multiplies the flux by three. The level is normalised against its own recent peak, so a quiet stem
 and a mastered track give the same brightening, and a long loud passage reads as full throughout.
+Before v0.1.1 that didn't hold in Resolume: each extra draw of the same instant moved the level
+follower as if time had passed, so Audio Flux sat near full for any sound at all. Now a draw that
+takes no time moves nothing.
 
 **What's known and what's assumed.** FFGL has no audio path. What Resolume offers is a buffer
 parameter that the host fills with a spectrum once per frame, so the audio is a modulation source
@@ -349,7 +385,8 @@ its panel:
   turn **Stars** to 0 if you don't want stars on your footage.
 - **Alpha** — the clip's transparent parts become the night sky, and where the clip is opaque it is
   exactly itself. Use it with a keyed foreground or a title. Mix moves the output's alpha from the
-  clip's towards opaque.
+  clip's towards opaque. From v0.1.1 the sky goes in behind the clip's own colour (clip + sky ×
+  (1 − alpha)), so a key's soft edges stay as bright as the clip made them; v0.1.0 darkened them.
 - **Dark Areas** — added only where the clip is darker than Mask Threshold, with a soft edge.
 
 **Mask Threshold** — the luma below which Dark Areas lets the sky through, 0 to 1, default 0.25.
@@ -382,6 +419,13 @@ whether the host counts time in seconds or milliseconds. Then it switches to the
 The charge sheet is computed on a worker thread, one frame behind the picture. The render always
 waits for it, so what you see depends on the frame and the controls, and not on how fast the
 machine is.
+
+Resolume draws each instant more than once, for the output, the preview and the thumbnails. From
+v0.1.1 a draw at the same host time as the last, to within half a millisecond, shows the same sky:
+it re-runs only the ray march and the picture, and doesn't step the sheet, the audio analyser or
+the clock. Before v0.1.1 every draw stepped them, so the preview and the output were a frame apart
+and the sky ran ahead. More than eight draws in a row at the same time is taken as a stopped clock,
+and then every draw steps again.
 
 ---
 
@@ -458,15 +502,20 @@ of sky time; the Knight relation; the ionisation heights against the published f
 quenching ratio at every height; the lifetimes; each line's colour at its CIE chromaticity; the
 corona's vanishing point; the airglow's brightening towards the horizon; the extinction; the Over
 effect leaving the clip bit-exact where it must; bit-identical frames from the same seed through a
-substorm; the first audio hit after a trigger; and the GL state handed back to the host. Every
+substorm; the first audio hit after a trigger; and the GL state handed back to the host. From
+v0.1.1 also: three draws an instant giving one draw's frames, the audio follower standing still
+when no time passes, the clock's unit decided from Resolume-like draws, the log folder made under
+a path with a quote in it, and a frame allocating almost nothing. Every
 check also runs against a deliberately wrong model and must fail it, and a sweep fails if any
 control does nothing.
 
 **Assumed, or not verified:**
 
-- **Never loaded into Resolume on macOS**, and nothing has driven the controls in a host. How the
+- **On macOS, Resolume has only checked the preset menus** (Arena 7.29: every preset listed and
+  recalled exactly, drawn as stills). Nothing has watched the sky move in a host there. How the
   groups present in the inspector, the clock's unit, the FFT bins, and whether the buttons arrive
-  as a press and a release are untested there.
+  as a press and a release are untested there. The v0.1.1 fixes are checked in the harness, not
+  in Resolume.
 - **Some yields are assumptions.** The green line's is calibrated to the textbook figure; the red
   line's and the nitrogen first positive's are assumed. The heights and the lifetimes are physics;
   the brightness of red and pink against green is partly a choice.
@@ -480,7 +529,8 @@ control does nothing.
 - **The inspector shows slider positions.** Boreal doesn't supply its own display text, so expect
   the panel to show where each slider is rather than kilometres or keV. This guide gives the
   mappings.
-- **Presets override**, so while one is selected most sliders are inert (see Presets).
+- **The Preset control overrides**, so while one is selected most sliders are inert (see
+  Presets). The presets in Resolume's own menu write the sliders instead.
 - **Not timed in a host, or on Windows.** No OpenFX version. There's a [browser demo](https://boreal-demo.stoatworks-labs.com), but it runs a JavaScript port of the engine that only a reader checks, so treat it as a preview of the plugin rather than the plugin.
 
 ---

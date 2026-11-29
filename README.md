@@ -1,9 +1,11 @@
 # boreal
 
 > **AI-assisted project.** This codebase was created with [Claude](https://claude.com/claude-code)
-> (Anthropic), directed and reviewed by a human author. It has **never been
-> loaded into Resolume on macOS**. On Windows it loads and renders in Resolume Arena on
-> software rendering. Everything else is measured by an offline harness that drives the
+> (Anthropic), directed and reviewed by a human author. As of v0.1.1 both plugins have had
+> their **preset menus checked in Arena 7.29 on macOS**, which sets values and reads them back
+> rather than looking at the sky; nothing else has been watched there. On Windows v0.1.0 loads
+> and renders in Resolume Arena on software rendering; v0.1.1 on Windows: WINDOWS_PENDING.
+> Everything else is measured by an offline harness that drives the
 > plugin's own classes in a headless GL context, and it checks the physics rather than
 > screenshots: a wave on the vortex sheet grows at the derived rate to **10⁻⁹**, the
 > ionisation peaks sit within **1.5 km** of Fang et al.'s published figure, and the rays meet
@@ -146,15 +148,62 @@ sheet) rather than a recording of a screen.*
   sky becomes the night sky, or *Dark Areas*), Mask Threshold, Illumination,
   Mix.
 
+## Presets in Resolume's preset menu
+
+**Resolume's own preset menu** (the dropdown at the top of the source's or the effect's panel)
+has ten from v0.1.1, in both SW Boreal and SW Boreal Over. Seven are the Preset control's,
+*Boreal*, *Quiet Arc*, *Corona*, *Red Storm*, *Rayed Band*, *Australis* and *Eye*: each sets
+the Preset control to the same row and writes the row's values onto the sliders too, so the
+sliders show the sky you're looking at and switching Preset to Custom keeps it. Three the
+control doesn't have set the sliders with Preset on Custom. **All-Sky** is the Fisheye camera
+with three arcs and the oval about 60 km poleward, so nearly overhead; **Pink Border**
+is one hard, bright arc of fast electrons (about 12.6 keV), deep enough that its lower edge
+goes pink; **Real Time** is the defaults at Speed 1×, the sky moving as fast as the real one.
+
+There's nothing to install: the first time Arena or Avenue loads each plugin, it writes its own
+into `Documents/Resolume Arena/Presets/Sources/SW Boreal/` or
+`Documents/Resolume Arena/Presets/Video Effects/SW Boreal Over/` (Avenue's own folder in
+Avenue) before Resolume reads that folder. Loaded anywhere but Resolume, it writes nothing.
+Like the Preset control, they leave Seed, Detail and the three audio controls alone, and on
+SW Boreal Over Sky Mask, Mask Threshold, Illumination, Mix and Arena's Opacity too. Substorm and
+Calm are buttons, so no preset presses them. Boreal only replaces a preset it wrote and you
+haven't changed: edit one and yours stays, delete one and it stays gone. Delete a plugin's
+folder to get all of its back, or set `STOATWORKS_ARENA_PRESETS=off` to stop it writing
+anything.
+
 ## Status
 
-**v0.1.0, 2026-09-24, and still early days.**
+**v0.1.1, and still early days.** v0.1.0 came out on 2026-09-24. v0.1.1 adds the
+[preset menu](#presets-in-resolumes-preset-menu) and fixes what a host showed:
 
-It has **never been loaded into Resolume on macOS**. `oxbow probe` reads the
+- **The same sky in every view.** Resolume draws each instant more than once (the output, the
+  preview, the thumbnails). The sheet runs one job behind, so in v0.1.0 a second draw of the
+  same instant showed the next sheet, and the preview and the output were a frame apart; the
+  audio analyser and the clock's unit vote also stepped once per draw. Now a draw at the same
+  host time, to within half a millisecond, re-runs only the ray march and the composite, which
+  is also about 5.7 ms cheaper per instant drawn three times at 720p and 1080p. More than eight
+  in a row is taken as a stopped clock, and then every draw steps again.
+- **Audio Flux follows the music.** The level follower moved on a draw that took no time, so
+  in Resolume it sat near full for any sound. Now no time means no change, and Audio Flux
+  follows the level against its recent peak, as it was meant to.
+- **Keyed edges stay bright** on SW Boreal Over with Sky Mask on *Alpha*: the sky now goes in
+  behind the clip's own premultiplied colour (clip + sky × (1 − alpha)), so soft edges no longer
+  go dark. Opaque pixels are bit-exact as before.
+- **Resolume's drawing state is handed back**, including in InitGL and DeInitGL, and the log
+  folder is made without a shell, so a home folder with an apostrophe in it no longer stops it.
+  Drawing a frame also stopped allocating about a megabyte on the heap.
+
+On macOS, **Resolume has only checked the preset menus**. In Arena 7.29 every one of the 20
+presets (10 per plugin) is listed, and adding each plugin with each preset gives exactly the
+values `presets/arena.json` asks for (`arena_presets.py check`, through Arena's REST API). That
+check sets values and reads them back; the presets were drawn there as stills, not watched
+moving. The fixes above are checked in the harness, not in Resolume. `oxbow probe` reads the
 bundles as a host does (`SW Boreal` / `BR01` / source, `SW Boreal Over` /
 `BR02` / effect) and `oxbow selftest` renders 120 frames through each.
 
-**Windows, in Resolume Arena 7.27.1** (win-lab, Mesa llvmpipe, no GPU,
+**v0.1.1 on Windows:** WINDOWS_PENDING.
+
+**v0.1.0 on Windows, in Resolume Arena 7.27.1** (win-lab, Mesa llvmpipe, no GPU,
 2026-09-24): a CI build of this source loads from Extra Effects, both plugins
 register with the right id and type, all 43 (source) and 48 (effect) host
 controls match what the plugin declares, both render, and Arena's log stays
@@ -182,11 +231,17 @@ What's measured, on this Mac:
 | corona | rays meet the magnetic zenith to **0.07–0.32 px**, 320×180, 640×360 and 1280×720, both hemispheres |
 | airglow | brightens as van Rhijn's function to **8×10⁻⁷ kR** per kR, to 80° zenith, 257² and 513² fisheye (V(80°) = 4.12 against sec 80° = 5.76) |
 | extinction | the shipped shader's airmass against Kasten & Young to **9×10⁻⁷**, transmission to **1.2×10⁻⁵**, 8 wavelengths × 91 angles |
-| Over | Mix 0, and no light, return the clip **bit-exact**; the Alpha mask keeps every opaque pixel exact |
+| Over | Mix 0, and no light, return the clip **bit-exact**; the Alpha mask keeps every opaque pixel exact, and from v0.1.1 a keyed edge is clip + sky × (1 − alpha) to 1.5×10⁻⁸ (v0.1.0 was 7.5×10⁻² off) |
 | determinism | the same seed gives bit-identical frames through a substorm with the worker thread; a different seed does not |
 | audio | the first hit after a clip trigger fires a substorm (the primed analyser) |
-| GL state | viewport, vertex array, array buffer, program, unit, framebuffer, blend, scissor, clear colour, ten texture units, both plugins |
-| negative controls | **14** deliberately wrong models, **all 14** detected |
+| GL state | viewport, vertex array, array buffer, program, unit, draw and read framebuffers, pixel store, blend, scissor, clear colour, ten texture units, both plugins; from v0.1.1 InitGL and DeInitGL too |
+| repeats | each instant drawn three times, as Resolume does, through 150 frames at 16× with beats into the audio controls and a Substorm: **0 of 8,640,000** floats differ from one draw, both plugins (run against v0.1.0's code, a shorter comparison had 197,434 and 214,022 of 288,000 differ); verify also films 90 frames both ways and compares the bytes |
+| follower | a draw that takes no time moves no envelope; 10 s of beats with every frame drawn twice gives the same 19 onsets and **0 of 600** levels differ (v0.1.0: 561 of 600) |
+| clock | Resolume-like draws, repeats late in the frame included, decide the unit by instant 4 and the switch from the wall clock takes no step |
+| diag | the first constructors take 88 µs and 8 µs and touch no disk; a log folder with a quote and a `$` in its path is made and written |
+| heap | a frame allocates **1.8 KB** on the render thread, the driver's own included (v0.1.0: about 1 MB) |
+| presets | `tools/arena_presets_table.py --check` holds `presets/arena.json` to `source/Presets.h`, and the preset kit's `build . --check` holds the compiled-in XML to `presets/arena.json` |
+| negative controls | **16** deliberately wrong models, **all 16** detected, a missing repeat guard among them |
 | mutants | **3** one-character changes (two GLSL, one engine), **all 3** caught |
 | dead controls | **39** parameters over both plugins, all live |
 | browser demo | its ten shader pieces, the NRLMSIS table and the seven preset rows are byte-identical to the plugin's (`demo/tools/check_shaders.py`); its JavaScript port of the CPU half is checked by nobody but a reader |
@@ -253,6 +308,10 @@ The offline harness renders the plugin's own classes, headless:
     ./build/brtest --determinism      same seed, same frames
     ./build/brtest --onset            the first hit after a trigger counts
     ./build/brtest --defaults --names --state
+    ./build/brtest --repeats          three draws an instant give one draw's frames
+    ./build/brtest --follower         no time passed, no envelope moved
+    ./build/brtest --clock --diag --heap
+    ./build/brtest --repeat 3 ...     any render or film with every instant drawn 3 times
     ./build/brtest --negative         every check above, against a wrong model
     ./build/brtest --offline          the no-GL subset and its negative controls (what CI runs)
     tools/mutate.sh                   one character changed, a check must fail
