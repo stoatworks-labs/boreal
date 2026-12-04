@@ -36,7 +36,7 @@ perspective. Rendered by the plugin's offline harness rather than captured from 
 > control matching what the plugins declare and 33 of the source's and 38 of the effect's controls
 > shown moving the picture. That was on software rendering, so it says nothing about a GPU.
 > Substorm and Calm are buttons the test never pressed, and the audio controls had no sound
-> device to listen to. v0.1.1 on Windows: WINDOWS_PENDING. Try it on a spare layer before you put
+> device to listen to. v0.1.1 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded both plugins with every control as declared and listed and recalled all 20 presets exactly; the gate passed 15 checks and failed none (4 skipped). Try it on a spare layer before you put
 > it in a show.
 >
 > This codebase was created with AI assistance, directed and reviewed by a human author.

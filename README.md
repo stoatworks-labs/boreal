@@ -4,7 +4,7 @@
 > (Anthropic), directed and reviewed by a human author. As of v0.1.1 both plugins have had
 > their **preset menus checked in Arena 7.29 on macOS**, which sets values and reads them back
 > rather than looking at the sky; nothing else has been watched there. On Windows v0.1.0 loads
-> and renders in Resolume Arena on software rendering; v0.1.1 on Windows: WINDOWS_PENDING.
+> and renders in Resolume Arena on software rendering; v0.1.1 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded both plugins with every control as declared and listed and recalled all 20 presets exactly; the gate passed 15 checks and failed none (4 skipped).
 > Everything else is measured by an offline harness that drives the
 > plugin's own classes in a headless GL context, and it checks the physics rather than
 > screenshots: a wave on the vortex sheet grows at the derived rate to **10⁻⁹**, the
@@ -208,7 +208,7 @@ moving. The fixes above are checked in the harness, not in Resolume. `oxbow prob
 bundles as a host does (`SW Boreal` / `BR01` / source, `SW Boreal Over` /
 `BR02` / effect) and `oxbow selftest` renders 120 frames through each.
 
-**v0.1.1 on Windows:** WINDOWS_PENDING.
+**v0.1.1 on Windows:** Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded both plugins with every control as declared and listed and recalled all 20 presets exactly; the gate passed 15 checks and failed none (4 skipped).
 
 **v0.1.0 on Windows, in Resolume Arena 7.27.1** (win-lab, Mesa llvmpipe, no GPU,
 2026-09-24): a CI build of this source loads from Extra Effects, both plugins

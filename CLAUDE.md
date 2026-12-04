@@ -143,7 +143,7 @@ or anything that decides what one lifetime per line means.
 - On macOS, Resolume has only checked the preset menus: in Arena 7.29 all 20
   presets are listed and recall exactly (`arena_presets.py check`), drawn as
   stills, never watched moving. On Windows, v0.1.0 met Arena 7.27.1 in the fleet
-  gate on win-lab (software rendering; see the README); v0.1.1: WINDOWS_PENDING.
+  gate on win-lab (software rendering; see the README); v0.1.1: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded both plugins with every control as declared and listed and recalled all 20 presets exactly; the gate passed 15 checks and failed none (4 skipped).
   No OpenFX port. The browser demo is a port, driven only in desktop Chrome
   on macOS; nothing on it measures anything.
 - `StoatworksAbout.h` and `ATTRIBUTIONS.md` are provisional hand copies.

@@ -592,7 +592,7 @@ Assumed, or not done:
   harness, not in Resolume.
 - **Windows has only met Arena on software rendering**: v0.1.0's CI build in the
   fleet gate on win-lab (Arena 7.27.1, llvmpipe; see the README). v0.1.1 on
-  Windows: WINDOWS_PENDING. RG32F additive blending, RGBA32F filtering and the
+  Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded both plugins with every control as declared and listed and recalled all 20 presets exactly; the gate passed 15 checks and failed none (4 skipped). RG32F additive blending, RGBA32F filtering and the
   worker thread on a real Windows GPU are untested.
 - **The yields marked assumed above**, and so the absolute brightness of red
   and pink against green. The shapes and the altitudes are physics; the
