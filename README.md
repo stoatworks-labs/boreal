@@ -37,15 +37,15 @@ and every preset. It's a port, so it isn't quite the plugin: the sheet stops at
 
 ## Download
 
-**[v0.1.0](https://github.com/stoatworks-labs/boreal/releases/tag/v0.1.0)** — prebuilt for macOS and Windows. Pick your platform:
+**[v0.1.1](https://github.com/stoatworks-labs/boreal/releases/tag/v0.1.1)** — prebuilt for macOS and Windows. Pick your platform:
 
 <details>
 <summary><b>macOS</b> — Universal (Apple Silicon + Intel)</summary>
 
 | Build | Download | Size |
 | --- | --- | --- |
-| Universal (Apple Silicon + Intel) · .dmg disk image | [`boreal-0.1.0-macos-universal.dmg`](https://github.com/stoatworks-labs/boreal/releases/download/v0.1.0/boreal-0.1.0-macos-universal.dmg) | 706 KB |
-| Universal (Apple Silicon + Intel) · .zip archive | [`boreal-macos-universal.zip`](https://github.com/stoatworks-labs/boreal/releases/latest/download/boreal-macos-universal.zip) | 637 KB |
+| Universal (Apple Silicon + Intel) · .dmg disk image | [`boreal-0.1.1-macos-universal.dmg`](https://github.com/stoatworks-labs/boreal/releases/download/v0.1.1/boreal-0.1.1-macos-universal.dmg) | 798 KB |
+| Universal (Apple Silicon + Intel) · .zip archive | [`boreal-macos-universal.zip`](https://github.com/stoatworks-labs/boreal/releases/latest/download/boreal-macos-universal.zip) | 715 KB |
 
 </details>
 
@@ -54,8 +54,8 @@ and every preset. It's a port, so it isn't quite the plugin: the sheet stops at
 
 | Build | Download | Size |
 | --- | --- | --- |
-| x64 · .exe installer | [`boreal-0.1.0-windows-x86_64-setup.exe`](https://github.com/stoatworks-labs/boreal/releases/download/v0.1.0/boreal-0.1.0-windows-x86_64-setup.exe) | 282 KB |
-| x64 · .zip archive | [`boreal-windows-x86_64.zip`](https://github.com/stoatworks-labs/boreal/releases/latest/download/boreal-windows-x86_64.zip) | 342 KB |
+| x64 · .exe installer | [`boreal-0.1.1-windows-x86_64-setup.exe`](https://github.com/stoatworks-labs/boreal/releases/download/v0.1.1/boreal-0.1.1-windows-x86_64-setup.exe) | 336 KB |
+| x64 · .zip archive | [`boreal-windows-x86_64.zip`](https://github.com/stoatworks-labs/boreal/releases/latest/download/boreal-windows-x86_64.zip) | 398 KB |
 
 </details>
 
